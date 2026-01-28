@@ -2,6 +2,7 @@ package taxi
 
 import (
 	"log"
+	"reflect"
 	"testing"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
@@ -77,20 +78,32 @@ func TestTaxiCorrectness(t *testing.T) {
 		)
 	}
 
-	// Check if the result exists
-	for i, r := range Results {
-		if SampleResults[i].V1 != r.V1 ||
-			SampleResults[i].V2 != r.V2 ||
-			SampleResults[i].V3 != r.V3 ||
-			SampleResults[i].V4 != r.V4 {
-			t.Errorf(
-				"Incorrect result, expected %v, got %v ",
-				SampleResults[i],
-				r,
-			)
-		}
+	// Check if the set of results is the same, we do this because if a watermark will trigger more
+	// than one window, then the arriving sequence of those results is not fixed
+	expectedMap := make(map[int64]tuple.Tuple3[int64, int64, int64])
+	for _, e := range SampleResults {
+		expectedMap[e.V1] = *tuple.NewTuple3(
+			e.V2,
+			e.V3,
+			e.V4,
+		)
 	}
-	log.Println("Actual results:", Results)
+	actualMap := make(map[int64]tuple.Tuple3[int64, int64, int64])
+
+	for _, actualResult := range Results {
+		actualMap[actualResult.V1] = *tuple.NewTuple3(
+			actualResult.V2,
+			actualResult.V3,
+			actualResult.V4,
+		)
+	}
+	if !reflect.DeepEqual(expectedMap, actualMap) {
+		t.Errorf(
+			"Incorrect result, expected %v, got %v ",
+			SampleResults,
+			Results,
+		)
+	}
 
 	//************************************************************
 	// CLEANUP

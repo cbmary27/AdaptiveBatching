@@ -104,6 +104,7 @@ Partition the input stream by window ending time (KeyBy), and output the global 
 
 ### End-to-end test
 Test your query implementation with the e2e test provided in taxi_test.go. To enable the test, plug in the provided TaxiTripSourceForTest() for your source operator, and SinkForTest() for your sink operator (in utils.go).
+Also, make sure that the parallelism of all your operators is set to 1.
 
 ```bash
 go test -v ./query/taxi/query
