@@ -262,6 +262,8 @@ Reading materials:
 The following example shows how to define the TimeAssigner and a WatermarkGenerator for a source operator in HoloStream. Specifically, for the output event type `*tuple.Tuple2[int64, int64]`, `Tuple2.V1 (int64)` is used as the event timestamp for each record. The source operator also generates watermarks at 500 ms intervals (wall-clock time), allowing a maximum event-time delay of 10 ms for out-of-order records.
 
 ```go
+import ta "github.com/CS-551/HoloStream/api/timestampAssigner"
+
 source := dataflow.NewSource[*tuple.Tuple2[int64, int64]](
 		"source",
 		func(co collector.Collector) {
