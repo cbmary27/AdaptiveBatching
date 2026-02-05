@@ -82,6 +82,9 @@ func (rs *RoundRobinSupplier) GetWorkUnit() (buffer.WorkUnit, string) {
 			// Successfully read from SubSupplier, reset the empty read counter
 			numEmptySubSupplierRead = 0
 
+			// Report 0 idlerate to ensure there is data point reported
+			rs.MetricCollector.UpdateIdleTime(0)
+
 			if nextWorkUnitToReturn, ok := rs.preprocessWorkUnit(nextWorkUnitToProcess, subSupplierName); ok {
 				return nextWorkUnitToReturn, subSupplierName
 			}
