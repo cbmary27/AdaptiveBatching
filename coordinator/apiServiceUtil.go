@@ -410,15 +410,18 @@ func (s *APIServer) drainInflightData(
 	start := time.Now()
 	log.Printf("[Rescale info] Start draining in-flight data\n")
 
+	var wg sync.WaitGroup
 	for _, task := range upstreamTasks {
-		task.Pause()
+		wg.Go(task.Pause)
 	}
+	wg.Wait()
 
 	// Wait for the data drained notification from all target operator tasks
 	targetTasks := s.Coordinator.TaskPlacementPlan[targetOperatorName]
 	for _, task := range targetTasks {
-		task.WaitDataDrain()
+		wg.Go(task.WaitDataDrain)
 	}
+	wg.Wait()
 
 	end := time.Now()
 	log.Printf(
@@ -519,9 +522,11 @@ func (s *APIServer) rescaleTasksStopAndRestart(
 // Resume the upstreams
 func (s *APIServer) resumeUpstreams(upstreamTasks []*ManagedWorker) {
 
+	var wg sync.WaitGroup
 	for _, task := range upstreamTasks {
-		task.Resume()
+		wg.Go(task.Resume)
 	}
+	wg.Wait()
 
 	log.Printf("\n[Rescale info] Task successfully resumed \n\n")
 }
