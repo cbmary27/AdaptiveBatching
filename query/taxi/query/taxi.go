@@ -24,7 +24,7 @@ func CreateTaxiDataFlow(windowDuration time.Duration) *dataflow.Dataflow {
 	    purposes. YOU SHOULD SUBMIT YOUR QUERY USING THIS SOURCE to pass the
 		provided test case.
 	- Assign timestamp and watermark for the source operator
-	  - Use V7(pickupDatetime) as the event time.
+	  - Use V7 (dropoffDatetime) as the event time.
 	  - You can set WatermarkInterval to 200ms and maxAllowedDelay to 0. We
 	    will discuss event time and watermark concepts in the following
 		discussions and lectures.
