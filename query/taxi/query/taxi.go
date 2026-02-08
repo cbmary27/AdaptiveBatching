@@ -45,7 +45,7 @@ func CreateTaxiDataFlow(windowDuration time.Duration) *dataflow.Dataflow {
 	- Create a Route object(defined in models/models.go) for each valid taxi
 	  trip record. Calculate unique routeId for each route using formula:
 	  routeId = 90600*startCellId + endCellId
-	- Set parallelism for the operator.
+	- Set parallelism as 1 for this operator.
 	- Add the operator to the dataflow.
 	**************************************************************************/
 
@@ -54,13 +54,13 @@ func CreateTaxiDataFlow(windowDuration time.Duration) *dataflow.Dataflow {
 	/**************************************************************************
 		   3. Define the tumbling window to calculate route frequency
 	- Input type: Route (defined in models/models.go)
-	- Output type: tuple.Tuple3[int64, int64] (routeId, routeFrequency)
+	- Output type: tuple.Tuple2[int64, int64] (routeId, routeFrequency)
 	- Partition the input stream by routeId (KeyBy function).
 	- Define the Aggregator and use ValueState to track/accumulate the frequency
 	  of each route within each tumbling window.
 	- Define the tumbling window using the KeyBy function, Aggregator, and the
 	  passed-in windowDuration as parameters.
-	- Set parallelism for the operator.
+	- Set parallelism as 1 for this operator.
 	- Add the operator to the dataflow.
 	**************************************************************************/
 
@@ -80,7 +80,7 @@ func CreateTaxiDataFlow(windowDuration time.Duration) *dataflow.Dataflow {
 	  deterministic results.
 	- Define the tumbling window using the KeyBy function, Aggregator, and the
 	  same passed-in windowDuration as parameters.
-	- Set parallelism for the operator.
+	- Set parallelism as 1 for this operator.
 	- Add the operator to the dataflow.
 	**************************************************************************/
 
