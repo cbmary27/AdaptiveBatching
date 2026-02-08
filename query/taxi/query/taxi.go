@@ -76,7 +76,7 @@ func CreateTaxiDataFlow(windowDuration time.Duration) *dataflow.Dataflow {
 	- Define the Aggregator and use ValueState to track the top 3 frequent
 	  routes within each tumbling window. If there's not enough routes, you can
 	  use routeId 0 to fill the output. If two routes have the same frequency,
-	  the route with the smaller RouteId should be ranked higher to ensure
+	  the route with the larger RouteId should be ranked higher to ensure
 	  deterministic results.
 	- Define the tumbling window using the KeyBy function, Aggregator, and the
 	  same passed-in windowDuration as parameters.

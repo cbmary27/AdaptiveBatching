@@ -72,7 +72,7 @@ type TaxiTrip = tuple.Tuple14[
 
 ### Output type (input record of the sink operator)
 
-Window ending timestamp and top 3 routeIds in decreasing order, If two routes have the same frequency, the route with the smaller RouteId should be ranked higher to ensure deterministic results.
+Window ending timestamp and top 3 routeIds in decreasing order, If two routes have the same frequency, the route with the larger RouteId should be ranked higher to ensure deterministic results.
 
 ```
 tuple.Tuple4[
