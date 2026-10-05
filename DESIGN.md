@@ -12,28 +12,29 @@ This limitation creates a tradeoff between throughput and latency that cannot be
 
 SOLUTION 1 : Safety Layer + Latency Controller
 
-We propose a two-layer adaptive batching controller, written in Go and integrated into HoloStream’s existing batching mechanism. The controller will maintain separate state for each downstream worker.
+We propose a two-layer adaptive batching controller, written in Go inside HoloStream's existing batching code. If the code allows it, each downstream worker would get its own batching settings.
 
-Layer 1: Safety layer (AIMD). Each worker will have its own batch size and timeout. While smoothed output-buffer occupancy remains low, the batch size grows by a fixed step. When occupancy crosses a high threshold, the batch size is halved and the timeout shortened. Hard minimum and maximum bounds prevent the two failure cases identified in the project handout: never flushing and flushing too often. If metric collection fails, the system falls back to the original static size and timeout.
+Layer 1: safety layer. A simple controller grows the batch size gradually while the downstream output buffer has room, and cuts it back quickly when the buffer starts filling up. This is an additive-increase, multiplicative-decrease (AIMD) approach, similar to how TCP handles congestion. Minimum and maximum limits keep batches from never flushing or flushing too often, and if metrics become unavailable, the system falls back to the current static settings.
 
-Layer 2: Latency layer (PI/PID). A controller uses sliding-window p99 latency to adjust batch size and timeout toward a target, while remaining within Layer 1’s bounds. Anti-windup logic prevents overshooting.
+Layer 2: latency layer. On top of this, a feedback controller (PI or PID) watches recent tail latency and nudges batching toward a target, always staying inside the safety layer's limits. The thresholds, step sizes, and controller gains will be chosen after we measure baseline behavior.
 
-Why these tools? Go’s sync/atomic counters can collect metrics on the hot path with minimal overhead. We will instrument the downstream output buffer to measure occupancy. EWMA smoothing reduces measurement noise, while HdrHistogram (hdrhistogram-go) provides percentile latency measurements for the controller and evaluation. Go’s pprof will measure CPU and memory usage, while Python with pandas and matplotlib will be used for analysis. AIMD provides a simple approach for adapting to changing downstream capacity without requiring it to be known in advance. The PI/PID layer provides direct control over the latency target.
+Why? We could plan to use Go's atomic counters for metrics because they are cheap to update, a histogram library (HdrHistogram) for latency percentiles, and Python (pandas, matplotlib) for analysis. AIMD is simple and doesn't need downstream capacity to be known in advance, and the PID layer lets us set a latency goal directly.
 
 // ALTERNATIVE
 SOLUTION 2: Safety Layer + Learning Optimizer
 
-We propose a two-layer adaptive batching controller, written in Go and integrated into HoloStream’s existing batching mechanism, with separate state for each downstream worker.
+We propose a two-layer adaptive batching controller, written in Go inside HoloStream's existing batching code. If the code allows it, each downstream worker would get its own batching settings.
 
-Layer 1: Safety layer (AIMD). Each worker will have its own batch size and timeout. While smoothed output-buffer occupancy remains low, the batch size grows by a fixed step. When occupancy crosses a high threshold, the batch size is halved and the timeout is shortened. Hard minimum and maximum bounds prevent never flushing and flushing too often. If metric collection fails, the system falls back to the original static settings.
+Layer 1: safety layer. The same AIMD controller as in Proposal B: batch size grows gradually while the downstream buffer has room and is cut back quickly when it fills, with minimum and maximum limits and a fallback to static settings if metrics fail.
 
-Layer 2: Learning layer (multi-armed bandit). For each worker, we define a small set of candidate batch size and timeout pairs within the bounds set by Layer 1. A bandit algorithm, using epsilon-greedy with Thompson sampling if time allows, selects a configuration during each decision window. The reward is based on throughput with a penalty for observed latency. Exploration is limited and stops when the safety layer detects backpressure.
+Layer 2: learning layer. On top of this, a multi-armed bandit would choose among a small set of candidate batch size and timeout settings, rewarding the ones that give good throughput without hurting latency. Exploration would stay inside the safety layer's limits and pause when backpressure is detected. The candidate settings, reward weights, and exploration rate will be decided after we measure baseline behavior.
 
-Why these tools? Go’s sync/atomic counters can collect metrics on the hot path with minimal overhead. We will instrument the downstream output buffer to measure occupancy, while EWMA smoothing reduces measurement noise. HdrHistogram (hdrhistogram-go) will provide latency percentiles for the controller and evaluation. The bandit can be implemented directly in Go without an ML framework, allowing it to adapt to changing conditions without relying entirely on hand-tuned thresholds. Keeping the bandit within AIMD bounds prevents exploration from pushing the system outside a safe range. We will use pprof for CPU and memory measurements and Python with pandas and matplotlib for analysis.
+Why? We plan to use Go's atomic counters for metrics because they are cheap to update, and Python (pandas, matplotlib) for analysis. The bandit is small enough to write directly in Go with no extra libraries, and it adapts as the workload changes without hand-tuned thresholds. 
 
 
->> Note to team
+> Note to team:
 First approach is more rule/controller-based. AIMD keeps the system within safe bounds, while PI/PID continuously adjusts batching toward a target latency. It may be more predictable and straightforward to evaluate, but requires choosing controller parameters and a latency target. Second approach is more learning-based. Instead of directly calculating the best batch size, the bandit tries different valid configurations and learns which performs best under current conditions. It could adapt better to changing workloads, but may be more complex to implement and evaluate. AIMD is used in both tho as a safety layer, the second layer changes
+> Also I did some reading on PID control, a standard feedback method that keeps adjusting a setting to hold a measurement near a target, like cruise control. We could point it at p99 latency, meaning the delay that 99% of records come in under. A third option is a multi-armed bandit, which mostly picks the best setting found so far but sometimes tries others to see if they've improved.
 
 3. Expectations
    
