@@ -37,6 +37,14 @@ First approach is more rule/controller-based. AIMD keeps the system within safe 
 > Also I did some reading on PID control, a standard feedback method that keeps adjusting a setting to hold a measurement near a target, like cruise control. We could point it at p99 latency, meaning the delay that 99% of records come in under. A third option is a multi-armed bandit, which mostly picks the best setting found so far but sometimes tries others to see if they've improved.
 
 3. Expectations
+
+We expect the proposed solution to improve the overall performance of HoloStream by dynamically adapting the batch flushing mechanism based on the current runtime conditions rather than relying on only fixed batch size and timeout values. Specifically, we would like to see the following: 
+
+- Throughput is preserved dynamically by scaling the batch capacity between predefined limits, min and max batch size, based on the current runtime metrics from both upstream and downstream components. When downstream backpressure is detected, the system shrinks the batch size to prevent the downstream queue saturation, while at the same time, monitoring upstream buffer pool pressure to prevent upstream producer stalls. Conversely, when downstream processors demonstrate high processing rates and low queue saturation, the system should expand the batch capacity up to the max limit, to preserve maximum system processing capacity.
+
+- Similar to the above, we expect the system to preserve latency as well, particularly the p99 latency; we achieve this by ensuring records never sit idle in batching buffers when the input traffic drops or fluctuates.
+
+We expect that we will have the optimal runtime conditions based on which the adaptive batch flushing will be done, configured through metric collection. This should also potentially improve resource usage, such as CPU utilization, particularly when downstream processing rates or workloads change.
    
 4. Experimental Plan
    
