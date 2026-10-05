@@ -45,6 +45,8 @@ We expect the proposed solution to improve the overall performance of HoloStream
 - Similar to the above, we expect the system to preserve latency as well, particularly the p99 latency; we achieve this by ensuring records never sit idle in batching buffers when the input traffic drops or fluctuates.
 
 We expect that we will have the optimal runtime conditions based on which the adaptive batch flushing will be done, configured through metric collection. This should also potentially improve resource usage, such as CPU utilization, particularly when downstream processing rates or workloads change.
+
+//alternative approach to be added
    
 4. Experimental Plan
    
