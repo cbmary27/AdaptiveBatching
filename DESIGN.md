@@ -52,5 +52,26 @@ We expect that we will have the optimal runtime conditions based on which the ad
    
 5. Success Indicators
 
+Intermediate Milestones - 
+
+- Study and document HoloStream’s existing size-based and timeout-based batching logic and identify an appropriate integration point for adaptive batching.
+- We are able to find the optimal run time metrics to base our adaptive batch flushing mechanism on, through tests designed for metric collection on the existing HoloStream batching logic, with minimal overhead. These run time metrics accurately provide an appropriate estimate of system state.
+- Identify suitable additive increase and multiplicative decrease factors for the AIMD safety layer through testing.
+- //will add a milestone wrt to our approach
+- Determine the appropriate minimum and maximum batch sizes, and flush timeout parameters, based on the selected runtime metrics.
+- Validate the design under synthetic workloads representing high and low traffic, fluctuating input rates, downstream backpressure, and worker stragglers.
+- Finally, comparing the overall performance of both the regular batching and the adaptive batching through which we will hopefully be able to see a substantial improvement using our design.
+
+We will determine the success of these intermediate milestones through rigorous testing of the system under well designed synthetic workloads, evaluating against the criteria described below.
+
+A few measures of success could be:-
+
+- Latency improvements during bottlenecks - Lower latency when downstream processing capacity decreases, by adapting batching to reduce buffer buildup and record waiting time compared to static batching.
+- Throughput - Being able to match peak static batching throughput under high volumes of traffic.
+- Adaptability - The system can appropriately adjust batch sizes as workload and downstream processing capacity change.
+- Overhead - Maintain low overhead from metric collection and adaptive control.
+
+We will be able to label this project a success if all the milestones and measures of success are met successfully, and if our adaptive batching system is able to provide a clear improvement over static batching.
+
 6. Task assignment
     
