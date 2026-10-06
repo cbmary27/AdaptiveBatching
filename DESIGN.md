@@ -95,7 +95,7 @@ Our main focus initially will be researching, instrumenting, and testing the exi
   
 - Implement the basic metric collection infrastructure. Verify that the collected metrics accurately reflect system state under different workloads and downstream conditions - ***Everyone***
 
-**Final Task Assignments - Implementation**
+**Final Task Assignments - Implementation:**
 
 Once the relevant metrics have been identified and validated, we will proceed with implementing the proposed adaptive batching solution based on the results of our midterm evaluation. Our team will work collaboratively on the implementation, testing, and evaluation of the final adaptive batching design against the static batching design. More detailed tasks will be assigned to each member as we reach this stage of the project, and we will update this document accordingly.
     
