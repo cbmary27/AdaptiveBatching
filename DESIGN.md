@@ -48,10 +48,10 @@ We plan to use the following steps:
 - Go's pprof to monitor CPU utilization
 - Python's pandas, numpy, and matplotlib libraries for analysing raw results
 
-How the measurements confirm or deny the hypotheses: We run each configuration a certain repetion of times (between 5 or 10) and report the medians with confidance intervals. Expectations in section 3 of this document determine if the hypotheses pass:
-- Latency: the adaptive p99 under slow or variable downstream is at least X% lower any static counterpart. 
-- Throughput: adaptive throughput under fast downstream is within Y% of the best static configuration.
-- Overhead: metric collection reduces throughput by less than Z%.
+**Hypothesis evaluation:** We run each configuration a certain repetion of times (between 5 or 10) and report the medians with confidence intervals. Expectations in section 3 of this document determine if the hypotheses pass:
+- *Latency:* the adaptive p99 under slow or variable downstream is at least X% lower any static counterpart. 
+- *Throughput:* adaptive throughput under fast downstream is within Y% of the best static configuration.
+- *Overhead:* metric collection reduces throughput by less than Z%.
 
 A hypothesis is confirmed when the difference holds and the confidence intervals do not overlap. X,Y and Z will need to be determined after baseline characterization of the current system. 
 
