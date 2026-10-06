@@ -1,42 +1,26 @@
                                                  DESIGN DOCUMENT - ADAPTIVE BATCHING
 
-Title: Metric-Driven Adaptive Batching for HoloStream
+## Title: Metric-Driven Adaptive Batching for HoloStream
 
-1. Problem statement
+### **1. Problem statement**
 
 HoloStream currently decides when to flush records downstream using a fixed batch size and timeout, both configured at deployment time. This approach is effective when workload characteristics and downstream processing rates remain stable, but it does not respond to changing runtime conditions. When downstream workers have sufficient capacity, small batches can reduce throughput by increasing per-batch overhead. In contrast, when workers become slower or backpressure increases, large batches and long timeouts can cause records to remain buffered longer, increasing latency. Furthermore, heterogeneous worker processing rates are not reflected in a static batching policy.
 
 This limitation creates a tradeoff between throughput and latency that cannot be addressed effectively with a single fixed configuration. Changes in workload or downstream capacity may therefore require manual parameter tuning. Addressing this problem would benefit HoloStream developers and operators by reducing the need for manual tuning and improving performance across varying runtime conditions. Applications built on HoloStream would benefit from more consistent throughput and latency.
 
-2. Proposed Solution
+### **2. Proposed Solution**
 
-SOLUTION 1 : Safety Layer + Latency Controller
+We propose a two-layer adaptive batching controller, implemented in Go within HoloStream's existing batching code. Instead of using a fixed batch size and timeout, the controller adjusts both at runtime based on observed downstream and upstream conditions. Each downstream worker keeps its own batching state and settings, using HoloStream's existing per-worker downstream structure, so differences in worker processing rates are reflected in how records are batched for each worker.
 
-We propose a two-layer adaptive batching controller, written in Go inside HoloStream's existing batching code. If the code allows it, each downstream worker would get its own batching settings.
+**Layer 1:** ***Safety Layer (AIMD)*** The first layer will be an Additive-Increase, Multiplicative-Decrease (AIMD) controller, the same idea used in TCP congestion control. While the downstream buffer has enough free space, the controller will increase the batch size gradually. When the buffer starts to fill, it will cut the batch size sharply to relieve backpressure. Minimum and maximum limits on batch size and flush timeout should keep batches from becoming too small to be efficient or so large that records wait too long. If runtime metrics are unavailable or unreliable, the system will fall back to HoloStream's existing static batching settings. This layer is meant to be a simple safety mechanism that the latency layer builds on.
 
-Layer 1: safety layer. A simple controller grows the batch size gradually while the downstream output buffer has room, and cuts it back quickly when the buffer starts filling up. This is an additive-increase, multiplicative-decrease (AIMD) approach, similar to how TCP handles congestion. Minimum and maximum limits keep batches from never flushing or flushing too often, and if metrics become unavailable, the system falls back to the current static settings.
+**Layer 2:** ***Latency Layer (PI/PID)*** The second layer will be a feedback controller that tracks recent tail latency (p99) and steers batching toward a target latency. When latency rises above the target, it will move toward smaller batches and shorter timeouts. When there is latency headroom, it will allow larger batches to improve throughput. Its adjustments will always stay within the bounds set by the safety layer, so it can optimize the throughput-latency tradeoff without overriding the safety limits. The latency target, controller gains, and step sizes will be chosen after we measure baseline behavior and test candidate values.
 
-Layer 2: latency layer. On top of this, a feedback controller (PI or PID) watches recent tail latency and nudges batching toward a target, always staying inside the safety layer's limits. The thresholds, step sizes, and controller gains will be chosen after we measure baseline behavior.
+**Overall approach** The system should continuously collect lightweight runtime metrics, including downstream buffer occupancy, upstream buffer pressure, and record latency, and pass them to both layers at regular intervals. The safety layer should react quickly to prevent saturation and stalls, while the latency layer should adjust more gradually toward the target. Together, they should let batching adapt to changes in workload and downstream capacity without manual re-tuning.
 
-Why? We could plan to use Go's atomic counters for metrics because they are cheap to update, a histogram library (HdrHistogram) for latency percentiles, and Python (pandas, matplotlib) for analysis. AIMD is simple and doesn't need downstream capacity to be known in advance, and the PID layer lets us set a latency goal directly.
+**Implementation choices** We will use Go's atomic counters for metric collection because they are cheap to update and keep overhead low, and HdrHistogram to compute latency percentiles efficiently. Experimental results will be analyzed in Python using pandas and matplotlib. AIMD suits the safety layer because it is simple and does not need downstream capacity to be known in advance. The PI/PID layer lets us set a latency goal directly rather than relying on indirect heuristics.
 
-// ALTERNATIVE
-SOLUTION 2: Safety Layer + Learning Optimizer
-
-We propose a two-layer adaptive batching controller, written in Go inside HoloStream's existing batching code. If the code allows it, each downstream worker would get its own batching settings.
-
-Layer 1: safety layer. The same AIMD controller as in Proposal B: batch size grows gradually while the downstream buffer has room and is cut back quickly when it fills, with minimum and maximum limits and a fallback to static settings if metrics fail.
-
-Layer 2: learning layer. On top of this, a multi-armed bandit would choose among a small set of candidate batch size and timeout settings, rewarding the ones that give good throughput without hurting latency. Exploration would stay inside the safety layer's limits and pause when backpressure is detected. The candidate settings, reward weights, and exploration rate will be decided after we measure baseline behavior.
-
-Why? We plan to use Go's atomic counters for metrics because they are cheap to update, and Python (pandas, matplotlib) for analysis. The bandit is small enough to write directly in Go with no extra libraries, and it adapts as the workload changes without hand-tuned thresholds. 
-
-
-> Note to team:
-First approach is more rule/controller-based. AIMD keeps the system within safe bounds, while PI/PID continuously adjusts batching toward a target latency. It may be more predictable and straightforward to evaluate, but requires choosing controller parameters and a latency target. Second approach is more learning-based. Instead of directly calculating the best batch size, the bandit tries different valid configurations and learns which performs best under current conditions. It could adapt better to changing workloads, but may be more complex to implement and evaluate. AIMD is used in both tho as a safety layer, the second layer changes
-> Also I did some reading on PID control, a standard feedback method that keeps adjusting a setting to hold a measurement near a target, like cruise control. We could point it at p99 latency, meaning the delay that 99% of records come in under. A third option is a multi-armed bandit, which mostly picks the best setting found so far but sometimes tries others to see if they've improved.
-
-3. Expectations
+### **3. Expectations**
 
 We expect the proposed solution to improve the overall performance of HoloStream by dynamically adapting the batch flushing mechanism based on the current runtime conditions rather than relying on only fixed batch size and timeout values. Specifically, we would like to see the following: 
 
@@ -46,9 +30,7 @@ We expect the proposed solution to improve the overall performance of HoloStream
 
 We expect that we will have the optimal runtime conditions based on which the adaptive batch flushing will be done, configured through metric collection. This should also potentially improve resource usage, such as CPU utilization, particularly when downstream processing rates or workloads change.
 
-//alternative approach to be added
-   
-4. Experimental Plan
+### **4. Experimental Plan**
 
 Measurements, simulations, and experiments: We plan to compare our adaptie batching against a grid of static batching configurations. One axis of the grid will range between small to large batch sizes, while the other ranges from short to long timeouts. This will let us compare against both HoloStream's default behavior and the best static settings for each scenario.
 
@@ -75,8 +57,8 @@ How the measurements confirm or deny the hypotheses: We run each configuration a
 A hypothesis is confirmed when the difference holds and the confidence intervals do not overlap. X,Y and Z will need to be determined after baseline characterization of the current system. 
 
 Additional resources: Stage 1 (running locally) needs no extra equipment. For the second stage we would need SCC allocation for a few multi-node jobs. 
-   
-5. Success Indicators
+
+### **5. Success Indicators**
 
 Intermediate Milestones - 
 
@@ -99,5 +81,7 @@ A few measures of success could be:-
 
 We will be able to label this project a success if all the milestones and measures of success are met successfully, and if our adaptive batching system is able to provide a clear improvement over static batching.
 
-6. Task assignment
+### **6. Task assignment**
+    
+
     
