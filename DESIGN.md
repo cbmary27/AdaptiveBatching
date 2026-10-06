@@ -82,6 +82,22 @@ We will determine the success of these intermediate milestones through rigorous 
 We will be able to label this project a success if all the milestones and measures of success are met successfully, and if our adaptive batching system is able to provide a clear and substantial improvement over static batching.
 
 ### **6. Task assignment**
+
+**Midterm Task Assignments:**
+
+Our main focus initially will be researching, instrumenting, and testing the existing HoloStream batching implementation:
+
+- Study the current batching implementation and document the existing size-based and timeout-based flushing logic, as well as identify a suitable integration point for the adaptive batching logic -  ***Everyone***
+- Identify and instrument relevant runtime metrics for adaptive batching decisions. We plan to split the testing and analysis of different metric categories across the three members:
+   1. Downstream backpressure indicators (output buffer occupancy, downstream queue length) - ***Nandana***
+   2. Per-worker metrics (processing rate, throughput, worker-specific consumption rates) - ***Oz***
+   3. Latency-related metrics (downstream latency, processing time) - ***Chris***
+  
+- Implement the basic metric collection infrastructure. Verify that the collected metrics accurately reflect system state under different workloads and downstream conditions - ***Everyone***
+
+**Final Task Assignments - Implementation**
+
+Once the relevant metrics have been identified and validated, we will proceed with implementing the proposed adaptive batching solution based on the results of our midterm evaluation. Our team will work collaboratively on the implementation, testing, and evaluation of the final adaptive batching design against the static batching design. More detailed tasks will be assigned to each member as we reach this stage of the project, and we will update this document accordingly.
     
 
     
