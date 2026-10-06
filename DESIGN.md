@@ -30,8 +30,6 @@ We expect the proposed solution to improve the overall performance of HoloStream
   
 - Overall, we expect the adaptive batching mechanism to achieve a better balance between throughput and latency than what static batching configuration offers, while also keeping the runtime overhead at a minimum.
 
-***Alternative Approach*** - We also considered another alternative approach in which the AIMD layer would retain the same functionality, while the second layer would be akin to a reinforcement learning style technique where different batch size configurations would be tested to find the optimal one. While this approach could potentially adapt to changing workloads and learn effective configurations over time, it would introduce additional overhead with respect to testing different configurations, along with implementation complexity.
-
 ### **4. Experimental Plan**
 
 Measurements, simulations, and experiments: We plan to compare our adaptive batching against a grid of static batching configurations. One axis of the grid will range between small to large batch sizes, while the other ranges from short to long timeouts. This will let us compare against both HoloStream's default behavior and the best static settings for each scenario.
