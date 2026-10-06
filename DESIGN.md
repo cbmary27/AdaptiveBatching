@@ -24,11 +24,13 @@ We propose a two-layer adaptive batching controller, implemented in Go within Ho
 
 We expect the proposed solution to improve the overall performance of HoloStream by dynamically adapting the batch flushing mechanism based on the current runtime conditions rather than relying on only fixed batch size and timeout values. Specifically, we would like to see the following: 
 
-- Throughput is preserved dynamically by scaling the batch capacity between predefined limits, min and max batch size, based on the current runtime metrics from both upstream and downstream components. When downstream backpressure is detected, the system shrinks the batch size to prevent the downstream queue saturation, while at the same time, monitoring upstream buffer pool pressure to prevent upstream producer stalls. Conversely, when downstream processors demonstrate high processing rates and low queue saturation, the system should expand the batch capacity up to the max limit, to preserve maximum system processing capacity.
+- When downstream capacity drops or backpressure is detected, we expect the AIMD layer to reduce the batch size and prevent buffer buildup. Conversely, when downstream processing capacity is available, we expect the AIMD layer to increase the batch size and maintain high throughput without exceeding the predefined limits.
+  
+- We expect the PI/PID layer to regulate p99 latency by adjusting batching when the latency deviates from the selected target latency, thereby reducing the idle waiting time of records, and at the same time maintain throughput. Throughput is preserved dynamically by scaling the batch capacity between predefined limits, min and max batch size, based on the current runtime metrics from both upstream and downstream components. When downstream backpressure is detected, the system shrinks the batch size to prevent the downstream queue saturation, while at the same time, monitoring upstream buffer pool pressure to prevent upstream producer stalls. Conversely, when downstream processors demonstrate high processing rates and low queue saturation, the system should expand the batch capacity up to the max limit, to preserve maximum system processing capacity.
+  
+- Overall, we expect the adaptive batching mechanism to achieve a better balance between throughput and latency than what static batching configuration offers, while also keeping the runtime overhead at a minimum.
 
-- Similar to the above, we expect the system to preserve latency as well, particularly the p99 latency; we achieve this by ensuring records never sit idle in batching buffers when the input traffic drops or fluctuates.
-
-We expect that we will have the optimal runtime conditions based on which the adaptive batch flushing will be done, configured through metric collection. This should also potentially improve resource usage, such as CPU utilization, particularly when downstream processing rates or workloads change.
+***Alternative Approach*** - We also considered another alternative approach in which the AIMD layer would retain the same functionality, while the second layer would be akin to a reinforcement learning style technique where different batch size configurations would be tested to find the optimal one. While this approach could potentially adapt to changing workloads and learn effective configurations over time, it would introduce additional overhead with respect to testing different configurations, along with implementation complexity.
 
 ### **4. Experimental Plan**
 
@@ -60,26 +62,27 @@ Additional resources: Stage 1 (running locally) needs no extra equipment. For th
 
 ### **5. Success Indicators**
 
-## **Intermediate Milestones**
+***Intermediate Milestones***
 
 - Study and document HoloStream’s existing size-based and timeout-based batching logic and identify an appropriate integration point for adaptive batching.
 - We are able to find the optimal run time metrics to base our adaptive batch flushing mechanism on, through tests designed for metric collection on the existing HoloStream batching logic, with minimal overhead. These run time metrics accurately provide an appropriate estimate of system state.
 - Identify suitable additive increase and multiplicative decrease factors for the AIMD safety layer through testing.
-- Identify and implement a suitable controller variant for latency regulation, and devise a methodology for p-99 target selection methodology.
+- Identify and implement a suitable controller variant for latency regulation, and devise a methodology for p99 target selection.
 - Determine the appropriate minimum and maximum batch sizes, and flush timeout parameters, based on the selected runtime metrics.
 - Validate the design under synthetic workloads representing high and low traffic, fluctuating input rates, downstream backpressure, and worker stragglers.
 - Finally, comparing the overall performance of both the regular batching and the adaptive batching through which we will hopefully be able to see a substantial improvement using our design.
 
 We will determine the success of these intermediate milestones through rigorous testing of the system under well designed synthetic workloads, evaluating against the criteria described below.
 
-A few measures of success could be:-
+***A few measures of success could be:-***
 
 - Latency improvements during bottlenecks - Lower latency when downstream processing capacity decreases, by adapting batching to reduce buffer buildup and record waiting time compared to static batching.
 - Throughput - Being able to match peak static batching throughput under high volumes of traffic.
 - Adaptability - The system can appropriately adjust batch sizes as workload and downstream processing capacity change.
 - Overhead - Maintain low overhead from metric collection and adaptive control.
+- The controller does not oscillate during convergence of the batch size; i.e., the controller is able to stabilize without excessive fluctuations.
 
-We will be able to label this project a success if all the milestones and measures of success are met successfully, and if our adaptive batching system is able to provide a clear improvement over static batching.
+We will be able to label this project a success if all the milestones and measures of success are met successfully, and if our adaptive batching system is able to provide a clear and substantial improvement over static batching.
 
 ### **6. Task assignment**
     
