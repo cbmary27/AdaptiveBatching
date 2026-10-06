@@ -37,11 +37,9 @@ We plan to use the following steps:
 - Compare adaptive vs static across the scenario grid. Vary only one factor at a time to keep runs managable and controlled. 
 - Test response to instantenous changes in stream behavior by suddenly halving downstream speed or doubling input rate. Here we record settling time, overshoot and steady-state error of p99 latency.
 
-> Note: settling time is the total duration required for the system to converge on a steady state after a sudden workload change, steady-state error is the difference between a system's desired performance metric and actual system output after settling time. 
+**Datasets:** We plan to study synthetic workloads rather than an external dataset, since our subject of study is the arrival and processing pattern of the data and not record content. Our generator will produce fixed-size records in three general patterns: steady rate, bursts of data, and slow increasing/decreasing ramp. We can set the downstream speed by an artificial per-record process delay in each worker. This will allow us to create fast, slow or variable capacity for the incoming data and fast, slow or uniform workers. For each downstream configuration we will find the sustainable throughput and then run each workload at a percentage 50/80/90 of that rate. 
 
-**Datasets:** We plan to study synthetic workloads rather than an external dataset, since our subject of study is the arrival and processing pattern of the data and not record content. Our generator will produce fixed-size records in three general patterns: steady rate, bursts of data, and slow increasing/decreasing ramp. We can set the downstream speed by an artificial per-record process delay in each worker. This will allow us to create fast, slow or variable capacity for the incoming data and fast, slow or uniform workers. For each downstream configuration we will find the sustainable throughput and then run each workload at a percentage (such as 50, 80, 90) of that rate. 
-
-**Deployment and tools:** We plan to run experiments on a single machine, tuning and most of the scenario grid tests will likely run on a team machine. Since streaming systems normally run across machines, we might also repeat key experiments on BU's Shared Computing Cluster (SCC). In the latter case we would place a generator, batching operator and downstream nodes on separate nodes to observe real network delay. For each run there would be a record of the hardware and Go version used. The tools we plan to use are:
+**Deployment, tools and resources:** We plan to run experiments on a single machine, tuning and most of the scenario grid tests will likely run on a team machine. Since streaming systems normally run across machines, we might also repeat key experiments on BU's Shared Computing Cluster (SCC). In the latter case we would place a generator, batching operator and downstream nodes on separate nodes to observe real network delay. The tools we plan to use are:
 
 - Go atomic counters to measure throughput and queue lengths
 - HdrHistogram to keep track of latency and batch-buffer wait time.
@@ -54,8 +52,6 @@ We plan to use the following steps:
 - *Overhead:* metric collection reduces throughput by less than Z%.
 
 A hypothesis is confirmed when the difference holds and the confidence intervals do not overlap. X,Y and Z will need to be determined after baseline characterization of the current system. 
-
-Additional resources: Stage 1 (running locally) needs no extra equipment. For the second stage we would need SCC allocation for a few multi-node jobs. 
 
 ### **5. Success Indicators**
 
