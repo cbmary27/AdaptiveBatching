@@ -60,7 +60,7 @@ Additional resources: Stage 1 (running locally) needs no extra equipment. For th
 
 ### **5. Success Indicators**
 
-Intermediate Milestones - 
+## **Intermediate Milestones**
 
 - Study and document HoloStream’s existing size-based and timeout-based batching logic and identify an appropriate integration point for adaptive batching.
 - We are able to find the optimal run time metrics to base our adaptive batch flushing mechanism on, through tests designed for metric collection on the existing HoloStream batching logic, with minimal overhead. These run time metrics accurately provide an appropriate estimate of system state.
