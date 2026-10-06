@@ -32,10 +32,10 @@ We expect that we will have the optimal runtime conditions based on which the ad
 
 ### **4. Experimental Plan**
 
-Measurements, simulations, and experiments: We plan to compare our adaptie batching against a grid of static batching configurations. One axis of the grid will range between small to large batch sizes, while the other ranges from short to long timeouts. This will let us compare against both HoloStream's default behavior and the best static settings for each scenario.
+Measurements, simulations, and experiments: We plan to compare our adaptive batching against a grid of static batching configurations. One axis of the grid will range between small to large batch sizes, while the other ranges from short to long timeouts. This will let us compare against both HoloStream's default behavior and the best static settings for each scenario.
 
 We plan to use the following steps:
-- Measure static bathcing across all scenarios to establish reference numbers and use the data from this step to choose control parameters for our adaptive batching.
+- Measure static batching across all scenarios to establish reference numbers and use the data from this step to choose control parameters for our adaptive batching.
 - Compare adaptive vs static across the scenario grid. Vary only one factor at a time to keep runs managable and controlled. 
 - Test response to instantenous changes in stream behavior by suddenly halving downstream speed or doubling input rate. Here we record settling time, overshoot and steady-state error of p99 latency.
 
@@ -65,7 +65,7 @@ Intermediate Milestones -
 - Study and document HoloStream’s existing size-based and timeout-based batching logic and identify an appropriate integration point for adaptive batching.
 - We are able to find the optimal run time metrics to base our adaptive batch flushing mechanism on, through tests designed for metric collection on the existing HoloStream batching logic, with minimal overhead. These run time metrics accurately provide an appropriate estimate of system state.
 - Identify suitable additive increase and multiplicative decrease factors for the AIMD safety layer through testing.
-- //will add a milestone wrt to our approach
+- Identify and implement a suitable controller variant for latency regulation, and devise a methodology for p-99 target selection methodology.
 - Determine the appropriate minimum and maximum batch sizes, and flush timeout parameters, based on the selected runtime metrics.
 - Validate the design under synthetic workloads representing high and low traffic, fluctuating input rates, downstream backpressure, and worker stragglers.
 - Finally, comparing the overall performance of both the regular batching and the adaptive batching through which we will hopefully be able to see a substantial improvement using our design.
