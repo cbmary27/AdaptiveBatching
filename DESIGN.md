@@ -24,7 +24,7 @@ We expect the proposed solution to improve the overall performance of HoloStream
 
 - When downstream capacity drops or backpressure is detected, we expect the AIMD layer to reduce the batch size and prevent buffer buildup. Conversely, when downstream processing capacity is available, we expect the AIMD layer to increase the batch size and maintain high throughput without exceeding the predefined limits.
   
-- We expect the PI/PID layer to regulate p99 latency by adjusting batching when latency deviates from the selected target, reducing record waiting time while maintaining throughput. Throughput is preserved by scaling the batch capacity between predefined minimum and maximum limits based on runtime metrics. When downstream backpressure is detected, the system shrinks the batch size to prevent queue saturation while monitoring upstream buffer pressure to prevent producer stalls. Conversely, when downstream processors have high processing rates and low queue saturation, the system expands the batch capacity up to the maximum limit to maintain system processing capacity.
+- We expect the PI/PID layer to regulate p99 latency by adjusting batching toward the selected target. Throughput is preserved by scaling batch size within pre defined limit (min and max, reducing it under downstream backpressure to prevent queue saturation, and increasing it when downstream capacity is available.
   
 - Overall, we expect the adaptive batching mechanism to achieve a better balance between throughput and latency than what static batching configuration offers, while also keeping the runtime overhead at a minimum.
 
