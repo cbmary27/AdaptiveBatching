@@ -3,7 +3,7 @@ PROTO_DIR := ./internal/grpc
 PROTO_FILES := $(wildcard $(PROTO_DIR)/*.proto)
 
 # Build binaries
-build: build_worker build_coordinator build_client build_kafka_producer
+build: build_worker build_coordinator build_client build_kafka_producer build_batching_producer
 
 build_worker: cmd/worker/worker.go
 	go build -o ./bin/worker cmd/worker/worker.go
@@ -16,6 +16,9 @@ build_client: cmd/client/client.go
 
 build_kafka_producer: cmd/kafkaProducer/kafkaProducer.go
 	go build -o ./bin/kafkaProducer cmd/kafkaProducer/kafkaProducer.go
+
+build_batching_producer: query/batching/producer/producer.go
+	go build -o ./bin/batchingProducer ./query/batching/producer
 
 # Build gRPC
 pb: $(PROTO_FILES)

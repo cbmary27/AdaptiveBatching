@@ -15,4 +15,4 @@ kafka_*
 __pycache__/
 
 # Results folder
-results/
+results/logs/
