@@ -2,22 +2,18 @@ package user
 
 import (
 	"log"
-	"os"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
-	"github.com/CS-551/HoloStream/query/batching"
-	"github.com/CS-551/HoloStream/query/examples"
+	"github.com/CS-551/HoloStream/staticBatchingBenchmarks"
 )
 
+/******************************************************************************
+				 This is the user space to define the dataflow
+******************************************************************************/
+
+// Default dataflow
 func DefaultDataflow() *dataflow.Dataflow {
 
-	name := os.Getenv("HOLO_QUERY")
-	log.Printf("[Job INFO] run dataflow %q", name)
-
-	switch name {
-	case "kafka-map-filter":
-		return batching.KafkaMapFilterDataflow()
-	default:
-		return examples.Example_Count_Query()
-	}
+	log.Println("[Job INFO] run keyby baseline dataflow")
+	return staticBatchingBenchmarks.Keyby_Baseline_Query()
 }
