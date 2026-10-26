@@ -67,6 +67,23 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 		},
 	)
 
+	// Straggler experiments: extra per-record work for the worker task in this
+	// process only, starting a while after its first record.
+	// e.g. ARTIFICIAL_DELAY=100us ARTIFICIAL_DELAY_AFTER=60s (both optional,
+	// missing or invalid values mean no delay / start immediately)
+	artificialDelay, _ := time.ParseDuration(os.Getenv("ARTIFICIAL_DELAY"))
+	artificialDelayAfter, _ := time.ParseDuration(
+		os.Getenv("ARTIFICIAL_DELAY_AFTER"),
+	)
+	if artificialDelay > 0 {
+		log.Printf(
+			"[Straggler] ARTIFICIAL_DELAY=%v after %v\n",
+			artificialDelay,
+			artificialDelayAfter,
+		)
+	}
+	var firstRecord time.Time
+
 	// Define Stateful Mapper (worker 1 and worker 2) - fake work + count per key
 	worker := dataflow.NewStatefulMapper(
 		"worker",
@@ -77,6 +94,15 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 		) *BaselineRecord {
 
 			baselineBusyWait(BASELINE_WORKER_WORK)
+
+			if artificialDelay > 0 {
+				if firstRecord.IsZero() {
+					firstRecord = time.Now()
+				}
+				if time.Since(firstRecord) >= artificialDelayAfter {
+					baselineBusyWait(artificialDelay)
+				}
+			}
 
 			count, exist := state.Get()
 			if !exist {

@@ -56,6 +56,13 @@ type MetricCollector struct {
 	// Backpressure percentage (%): percentage of time spent on waiting for the
 	// output buffer to have available space
 	backpressureRate *Percentage
+
+	//C: adding % flush rates per size and timeout
+	// Size flush rate (batches/sec): batches flushed because they were full
+	sizeFlushRate *Rate
+
+	// Timer flush rate (batches/sec): batches flushed by the pending batch
+	timerFlushRate *Rate
 }
 
 func NewMetricCollector(
@@ -78,6 +85,9 @@ func NewMetricCollector(
 		latency:          NewLatency(),
 		idleRate:         NewPercentage(metricsInterval),
 		backpressureRate: NewPercentage(metricsInterval),
+		//Added new
+		sizeFlushRate:  NewRate(metricsInterval),
+		timerFlushRate: NewRate(metricsInterval),
 	}
 }
 
@@ -169,6 +179,20 @@ func (mc *MetricCollector) collectMetrics() []*pb.MetricData {
 		},
 	}
 
+	sizeFlushRate := mc.sizeFlushRate.Get()
+	timerFlushRate := mc.timerFlushRate.Get()
+	sizeFlushFraction := -1.0
+	if sizeFlushRate >= 0 || timerFlushRate >= 0 {
+		sizeFlushes := max(sizeFlushRate, 0)
+		timerFlushes := max(timerFlushRate, 0)
+		sizeFlushFraction = sizeFlushes / (sizeFlushes + timerFlushes)
+	}
+	metrics = append(metrics,
+		&pb.MetricData{MetricValue: sizeFlushRate, MetricType: "SizeFlushRate"},
+		&pb.MetricData{MetricValue: timerFlushRate, MetricType: "TimerFlushRate"},
+		&pb.MetricData{MetricValue: sizeFlushFraction, MetricType: "SizeFlushFraction"},
+	)
+
 	// Check for source only metrics
 	if mc.isSource {
 		metrics = append(metrics, &pb.MetricData{
@@ -210,6 +234,24 @@ func (mc *MetricCollector) UpdateOutputRate(workUnit buffer.WorkUnit) {
 	// Convert buffer.WorkUnit to BatchWorkUnit
 	batchWorkUnit := getBatchWorkUnit(workUnit)
 	mc.outputRate.Inc(batchWorkUnit.GetNumRecords())
+}
+
+// Update the SizeFlushRate during runtime. This is called every time a full
+// batch is pushed into the output buffer
+func (mc *MetricCollector) UpdateSizeFlush() {
+	if mc == nil {
+		return
+	}
+	mc.sizeFlushRate.Inc(1)
+}
+
+// Update the TimerFlushRate during runtime. This is called every time a
+// pending batch is pushed into the output buffer by the timeout
+func (mc *MetricCollector) UpdateTimerFlush() {
+	if mc == nil {
+		return
+	}
+	mc.timerFlushRate.Inc(1)
 }
 
 // Update the OutputBufferQueueTime during runtime. This is called every time

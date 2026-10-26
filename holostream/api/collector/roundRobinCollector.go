@@ -66,7 +66,7 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
-		go c.monitorTimerTimeout(c.flushPendingBatch)
+		go c.monitorTimerTimeout(c.flushPendingBatchOnTimeout)
 	}
 
 	// Start the watermark generator routine if it's enabled
@@ -91,6 +91,9 @@ func (c *RoundRobinCollector[T]) Emit(t tuple.Tuple) {
 
 		// Current batch is full and cannot hold the record -> flush it
 		c.flushPendingBatch()
+
+		//C: adding
+		c.MetricCollector.UpdateSizeFlush()
 
 		// Check if the new record itself exceeds the batch size limit
 		if recordSize > int(c.Config.BatchSize) {
@@ -249,4 +252,13 @@ func (c *RoundRobinCollector[T]) flushPendingBatch() {
 		// Reset the current pending batch with a new one
 		c.CurBatch = buffer.AllocateOutputBatch[T]()
 	}
+}
+
+func (c *RoundRobinCollector[T]) flushPendingBatchOnTimeout() {
+
+	if c.CurBatch.TotalNumRecords > 0 {
+		c.MetricCollector.UpdateTimerFlush()
+	}
+
+	c.flushPendingBatch()
 }

@@ -85,7 +85,8 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
-		go c.monitorTimerTimeout(c.flushAllPendingBatches)
+		//go c.monitorTimerTimeout(c.flushAllPendingBatches)
+		go c.monitorTimerTimeout(c.flushAllPendingBatchesOnTimeout)
 	}
 
 	// Start the watermark generator routine if it's enabled
@@ -123,6 +124,9 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 		// Flush the current batch first - push the batch into the output
 		// buffer
 		downstream.PushToBuffer(targetBatch)
+
+		//C: adding
+		c.MetricCollector.UpdateSizeFlush()
 
 		// Init a new batch to put the current record
 		c.CurBatches[downstreamWorkerId] = buffer.AllocateOutputBatch[T]()
@@ -206,6 +210,16 @@ func (c *KeybyCollector[T, K]) UpdateRouting(
 	if !c.Paused {
 		c.Unlock()
 	}
+}
+
+func (c *KeybyCollector[T, K]) flushAllPendingBatchesOnTimeout() {
+	for _, batch := range c.CurBatches {
+		if batch.TotalNumRecords > 0 {
+			c.MetricCollector.UpdateTimerFlush()
+		}
+	}
+
+	c.flushAllPendingBatches()
 }
 
 // Terminate downstream connections and clean up
