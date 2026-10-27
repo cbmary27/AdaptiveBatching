@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/CS-551/HoloStream/api/collector"
+	"github.com/CS-551/HoloStream/batchExperiments/staticBatchingBenchmarks"
 	kk "github.com/CS-551/HoloStream/kafka"
-	"github.com/CS-551/HoloStream/staticBatchingBenchmarks"
 )
 
 // Kafka producer for the static batching benchmarks. Produces records at a
