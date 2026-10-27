@@ -14,7 +14,9 @@ func spin(d time.Duration) {
 }
 
 // Sink that logs end-to-end latency (now - creation time in V1) once a second:
-//   [SINK] unix_ms,count_in_window,total,p50_ms,p99_ms,max_ms
+//
+//	[SINK] unix_ms,count_in_window,total,p50_ms,p99_ms,max_ms
+//
 // The sink has parallelism 1, so the closure state needs no lock.
 func newLatencySink() func(in *Record) {
 	var lat []int64

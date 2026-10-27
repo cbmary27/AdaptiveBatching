@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/CS-551/HoloStream/api/collector"
+	"github.com/CS-551/HoloStream/batchExperiments/mapFilterPipeline"
 	kk "github.com/CS-551/HoloStream/kafka"
-	"github.com/CS-551/HoloStream/query/batching"
 )
 
 // Kafka producer for the kafka-map-filter pipeline. Emits at a constant rate,

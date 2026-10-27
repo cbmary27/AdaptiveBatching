@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/CS-551/HoloStream/api/collector"
+	"github.com/CS-551/HoloStream/batchExperiments/staticBatchingBenchmarks"
 	kk "github.com/CS-551/HoloStream/kafka"
-	"github.com/CS-551/HoloStream/staticBatchingBenchmarks"
 )
 
 // Producer workloads for the KeyBy static-batching benchmark.
@@ -103,12 +103,10 @@ func main() {
 				}
 			}
 
-
 			// Accumulate the number of records expected during this tick.
 			// The fractional remainder carries forward, allowing rates that do not
 			// correspond to a whole number of records per tick.
 			due += currentRate * TICK.Seconds()
-
 
 			// Emit records until the number produced catches up with the target
 			// calculated from the configured input rate.
