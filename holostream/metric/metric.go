@@ -56,6 +56,10 @@ type MetricCollector struct {
 	// Backpressure percentage (%): percentage of time spent on waiting for the
 	// output buffer to have available space
 	backpressureRate *Percentage
+
+	// Team-8: Per batch buffering information
+	recordsPerBatch *Average
+	bytesPerBatch   *Average
 }
 
 func NewMetricCollector(
@@ -78,6 +82,9 @@ func NewMetricCollector(
 		latency:          NewLatency(),
 		idleRate:         NewPercentage(metricsInterval),
 		backpressureRate: NewPercentage(metricsInterval),
+		// Team-8
+		recordsPerBatch: NewAverage(),
+		bytesPerBatch:   NewAverage(),
 	}
 }
 
@@ -166,6 +173,14 @@ func (mc *MetricCollector) collectMetrics() []*pb.MetricData {
 		},
 		{
 			MetricValue: mc.backpressureRate.Get(), MetricType: "BackpressureRate",
+		},
+		{
+			MetricValue: mc.recordsPerBatch.Get(),
+			MetricType:  "Batch.RecordsPerBatch",
+		},
+		{
+			MetricValue: mc.bytesPerBatch.Get(),
+			MetricType:  "Batch.BytesPerBatch",
 		},
 	}
 
@@ -280,4 +295,10 @@ func (mc *MetricCollector) UpdateIdleTime(dur time.Duration) {
 // available space. This is called upon pushing work unit into the Collector
 func (mc *MetricCollector) UpdateBackpressureTime(dur time.Duration) {
 	mc.backpressureRate.Inc(dur)
+}
+
+// Team-8
+func (mc *MetricCollector) UpdateBatchFill(numRecords uint64, numBytes uint64) {
+	mc.recordsPerBatch.Inc(int64(numRecords))
+	mc.bytesPerBatch.Inc(int64(numBytes))
 }
