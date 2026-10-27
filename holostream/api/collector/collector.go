@@ -3,6 +3,7 @@ package collector
 import (
 	"log"
 	"reflect"
+	"strconv"
 	"sync"
 	"time"
 
@@ -164,6 +165,13 @@ func (c *CollectorBase[T]) SetupCollectorBase(
 			metricCollector,
 			c.OperatorName,
 		)
+		// Report the occupancy of this connection's output buffer, named by
+		// the downstream worker id
+		metricCollector.RegisterOutputBuffer(
+			strconv.Itoa(int(downstreamInfo.WorkerId)),
+			downstream.OutputBuffer,
+			config.BufferSize,
+		)
 		downstreams[uint16(downstreamInfo.WorkerId)] = downstream
 	}
 
@@ -266,6 +274,13 @@ func (c *CollectorBase[T]) connectToNewDownstreamsHelper(
 			c.Config,
 			c.MetricCollector,
 			c.OperatorName,
+		)
+		// Report the occupancy of this connection's output buffer, named by
+		// the downstream worker id
+		c.MetricCollector.RegisterOutputBuffer(
+			strconv.Itoa(int(ds.WorkerId)),
+			newDownstream.OutputBuffer,
+			c.Config.BufferSize,
 		)
 		go newDownstream.ConsumeOutputBuffer(c.Encoder, false)
 

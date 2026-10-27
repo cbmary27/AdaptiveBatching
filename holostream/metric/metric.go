@@ -63,6 +63,10 @@ type MetricCollector struct {
 
 	// Timer flush rate (batches/sec): batches flushed by the pending batch
 	timerFlushRate *Rate
+
+	// Input and output buffer occupancy (fraction of capacity, 0-1), one
+	// entry per upstream/downstream connection
+	occupancy *occupancyTracker
 }
 
 func NewMetricCollector(
@@ -88,12 +92,18 @@ func NewMetricCollector(
 		//Added new
 		sizeFlushRate:  NewRate(metricsInterval),
 		timerFlushRate: NewRate(metricsInterval),
+		occupancy:      &occupancyTracker{},
 	}
 }
 
 // Metric collector routine that periodically reports metrics to coordinator
 func (mc *MetricCollector) Run() {
 	mc.connectToMetricCollectorService()
+
+	// Sample buffer occupancy until this collector terminates
+	stopSampling := make(chan struct{})
+	defer close(stopSampling)
+	go mc.sampleBufferOccupancy(stopSampling)
 
 	for {
 		time.Sleep(mc.metricsInterval)
@@ -192,6 +202,14 @@ func (mc *MetricCollector) collectMetrics() []*pb.MetricData {
 		&pb.MetricData{MetricValue: timerFlushRate, MetricType: "TimerFlushRate"},
 		&pb.MetricData{MetricValue: sizeFlushFraction, MetricType: "SizeFlushFraction"},
 	)
+
+	// Average and max occupancy of every input/output buffer
+	for _, v := range mc.occupancy.getAndReset() {
+		metrics = append(metrics,
+			&pb.MetricData{MetricValue: v.avg, MetricType: v.name + ".Avg"},
+			&pb.MetricData{MetricValue: v.max, MetricType: v.name + ".Max"},
+		)
+	}
 
 	// Check for source only metrics
 	if mc.isSource {
@@ -322,4 +340,44 @@ func (mc *MetricCollector) UpdateIdleTime(dur time.Duration) {
 // available space. This is called upon pushing work unit into the Collector
 func (mc *MetricCollector) UpdateBackpressureTime(dur time.Duration) {
 	mc.backpressureRate.Inc(dur)
+}
+
+// Register an input buffer so its occupancy is reported. Called once per
+// upstream connection when the Upstream is created
+func (mc *MetricCollector) RegisterInputBuffer(
+	connName string,
+	buf CountableBuffer,
+	capacity int64,
+) {
+	if mc == nil {
+		return
+	}
+	mc.occupancy.register("InputBufferOccupancy["+connName+"]", buf, capacity)
+}
+
+// Register an output buffer so its occupancy is reported. Called once per
+// downstream connection when the Downstream is created
+func (mc *MetricCollector) RegisterOutputBuffer(
+	connName string,
+	buf CountableBuffer,
+	capacity int64,
+) {
+	if mc == nil {
+		return
+	}
+	mc.occupancy.register("OutputBufferOccupancy["+connName+"]", buf, capacity)
+}
+
+// Sampler routine: samples all registered buffers until stop is closed
+func (mc *MetricCollector) sampleBufferOccupancy(stop <-chan struct{}) {
+	ticker := time.NewTicker(occupancySampleInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			mc.occupancy.sample()
+		}
+	}
 }

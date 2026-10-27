@@ -43,13 +43,26 @@ func NewUpstream[T tuple.Tuple](
 		log.Fatalln("[info] No metric collector is configured")
 	}
 
-	return &Upstream[T]{
+	upstream := &Upstream[T]{
 		Config:          config,
 		Connection:      conn,
 		InputBuffer:     buffer.NewInputRingBuffer[T](config),
 		WM:              buffer.NewWatermark(-1),
 		MetricCollector: metricCollector,
 	}
+
+	// Report the occupancy of this connection's input buffer, named by the
+	// sender's address (the upstream worker id is not known here)
+	connName := "unknown"
+	if conn != nil && conn.RemoteAddr() != nil {
+		connName = conn.RemoteAddr().String()
+	}
+	metricCollector.RegisterInputBuffer(
+		connName,
+		upstream.InputBuffer,
+		config.BufferSize,
+	)
+	return upstream
 }
 
 // Network routine that reads from connection and supplies input buffer
