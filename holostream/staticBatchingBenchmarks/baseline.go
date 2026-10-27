@@ -54,7 +54,8 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 		func(in *BaselineRecord) *BaselineRecord {
 			// simulating work to be done
 			baselineBusyWait(BASELINE_MAP_WORK)
-			return in
+			out := *in // copy: the input record belongs to a reused batch pool
+			return &out
 		},
 	)
 	mapper.SetParallelism(1)
@@ -111,7 +112,8 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 			count.V1++
 			state.Set(count)
 
-			return in
+			out := *in // copy: the input record belongs to a reused batch pool
+			return &out
 		},
 	)
 	worker.SetParallelism(2)
