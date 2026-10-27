@@ -67,6 +67,10 @@ type MetricCollector struct {
 	// Input and output buffer occupancy (fraction of capacity, 0-1), one
 	// entry per upstream/downstream connection
 	occupancy *occupancyTracker
+
+	// Team-8: Per batch buffering information
+	recordsPerBatch *Average
+	bytesPerBatch   *Average
 }
 
 func NewMetricCollector(
@@ -93,6 +97,9 @@ func NewMetricCollector(
 		sizeFlushRate:  NewRate(metricsInterval),
 		timerFlushRate: NewRate(metricsInterval),
 		occupancy:      &occupancyTracker{},
+		// Team-8
+		recordsPerBatch: NewAverage(),
+		bytesPerBatch:   NewAverage(),
 	}
 }
 
@@ -186,6 +193,14 @@ func (mc *MetricCollector) collectMetrics() []*pb.MetricData {
 		},
 		{
 			MetricValue: mc.backpressureRate.Get(), MetricType: "BackpressureRate",
+		},
+		{
+			MetricValue: mc.recordsPerBatch.Get(),
+			MetricType:  "Batch.RecordsPerBatch",
+		},
+		{
+			MetricValue: mc.bytesPerBatch.Get(),
+			MetricType:  "Batch.BytesPerBatch",
 		},
 	}
 
@@ -380,4 +395,10 @@ func (mc *MetricCollector) sampleBufferOccupancy(stop <-chan struct{}) {
 			mc.occupancy.sample()
 		}
 	}
+}
+
+// Team-8
+func (mc *MetricCollector) UpdateBatchFill(numRecords uint64, numBytes uint64) {
+	mc.recordsPerBatch.Inc(int64(numRecords))
+	mc.bytesPerBatch.Inc(int64(numBytes))
 }

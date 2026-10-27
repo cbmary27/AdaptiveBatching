@@ -17,8 +17,8 @@ build_client: cmd/client/client.go
 build_kafka_producer: cmd/kafkaProducer/kafkaProducer.go
 	go build -o ./bin/kafkaProducer cmd/kafkaProducer/kafkaProducer.go
 
-build_baseline_producer: staticBatchingBenchmarks/producer/producer.go
-	go build -o ./bin/baselineProducer ./staticBatchingBenchmarks/producer
+build_baseline_producer: batchExperiments/staticBatchingBenchmarks/producer/producer.go
+	go build -o ./bin/baselineProducer ./batchExperiments/staticBatchingBenchmarks/producer
 
 # Build gRPC
 pb: $(PROTO_FILES)

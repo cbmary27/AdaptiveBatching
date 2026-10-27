@@ -20,11 +20,11 @@ type BaselineRecord = tuple.Tuple3[int64, int64, string]
 
 const (
 	//for the keyby baseline, we have 128 keys, so that we can have a good distribution of records across the workers
-	BASELINE_NUM_KEYS             = 128
+	BASELINE_NUM_KEYS = 128
 	//just dummy prcossing time to simulate work done in the operators
-	BASELINE_MAP_WORK             = 50 * time.Microsecond
-	BASELINE_WORKER_WORK          = 200 * time.Microsecond
-	BASELINE_DEFAULT_TOPIC        = "keyby-baseline"
+	BASELINE_MAP_WORK      = 50 * time.Microsecond
+	BASELINE_WORKER_WORK   = 200 * time.Microsecond
+	BASELINE_DEFAULT_TOPIC = "keyby-baseline"
 	//padding for the record to make a a record of realistic record size (~100 bytes)
 	BASELINE_DEFAULT_PAYLOAD_SIZE = 100
 )

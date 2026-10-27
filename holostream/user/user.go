@@ -4,7 +4,7 @@ import (
 	"log"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
-	"github.com/CS-551/HoloStream/staticBatchingBenchmarks"
+	"github.com/CS-551/HoloStream/batchExperiments/staticBatchingBenchmarks"
 )
 
 /******************************************************************************

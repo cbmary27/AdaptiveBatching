@@ -201,6 +201,10 @@ func (downstream *Downstream[T]) PushToBuffer(workUnit buffer.WorkUnit) {
 	if isBatch {
 		// Update the output rate
 		downstream.MetricCollector.UpdateOutputRate(workUnit)
+
+		// Team-8
+		batch := workUnit.(*buffer.Batch[T])
+		downstream.MetricCollector.UpdateBatchFill(batch.TotalNumRecords, batch.TotalNumBytes)
 	}
 
 	// Keep trying enqueue until success
