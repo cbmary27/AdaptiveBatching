@@ -1,6 +1,8 @@
 package batching
 
 import (
+	"log"
+	"os"
 	"time"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
@@ -20,7 +22,11 @@ import (
 //   HOLO_FILTER_PARALLELISM  default 2
 //   HOLO_FILTER_KEEP_PCT     default 50 (% of records the filter keeps)
 //   HOLO_KAFKA_TOPIC         default "kmf" (must match the producer -topic)
-//   HOLO_MAP_DELAY_US / HOLO_DELAY_FILE: extra per-record cost, see helpers.go
+//   HOLO_MAP_DELAY_US / HOLO_DELAY_FILE: commented out, see helpers.go
+//
+// Straggler knobs (set ONLY on the worker process whose filter should be slow):
+//   ARTIFICIAL_DELAY        extra per-record work in the filter, e.g. 100us
+//   ARTIFICIAL_DELAY_AFTER  start the delay this long after the first record
 
 type Record = tuple.Tuple3[int64, int64, string]
 
@@ -45,22 +51,50 @@ func KafkaMapFilterDataflow() *dataflow.Dataflow {
 		"mapper",
 		func(in *Record) *Record {
 			spin(mapWork)
-			burn() // optional extra cost, used to slow one worker
-			return in
+			// burn() // optional extra cost, used to slow one worker
+			out := *in // copy: the input record belongs to a reused batch pool
+			return &out
 		},
 	)
-	mapper.SetParallelism(envInt("HOLO_MAP_PARALLELISM", 2))
+	mapper.SetParallelism(envInt("HOLO_MAP_PARALLELISM", 1))
 	dataflow.AddOperator(df, mapper)
+
+	// Straggler experiments: extra per-record work for the filter task in this
+	// process only, starting a while after its first record.
+	// e.g. ARTIFICIAL_DELAY=100us ARTIFICIAL_DELAY_AFTER=60s (both optional,
+	// missing or invalid values mean no delay / start immediately)
+	artificialDelay, _ := time.ParseDuration(os.Getenv("ARTIFICIAL_DELAY"))
+	artificialDelayAfter, _ := time.ParseDuration(
+		os.Getenv("ARTIFICIAL_DELAY_AFTER"),
+	)
+	if artificialDelay > 0 {
+		log.Printf(
+			"[Straggler] ARTIFICIAL_DELAY=%v after %v\n",
+			artificialDelay,
+			artificialDelayAfter,
+		)
+	}
+	var firstRecord time.Time
 
 	keepPct := int64(envInt("HOLO_FILTER_KEEP_PCT", 50))
 	filter := dataflow.NewFilter(
 		"filter",
 		func(in *Record) bool {
 			spin(filterWork)
+
+			if artificialDelay > 0 {
+				if firstRecord.IsZero() {
+					firstRecord = time.Now()
+				}
+				if time.Since(firstRecord) >= artificialDelayAfter {
+					busyWork(artificialDelay, in.V3)
+				}
+			}
+
 			return in.V2%100 < keepPct
 		},
 	)
-	filter.SetParallelism(envInt("HOLO_FILTER_PARALLELISM", 2))
+	filter.SetParallelism(envInt("HOLO_FILTER_PARALLELISM", 1))
 	dataflow.AddOperator(df, filter)
 
 	sink := dataflow.NewSink("sink", newLatencySink())
