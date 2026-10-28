@@ -39,7 +39,7 @@ func KafkaMapFilterDataflow() *dataflow.Dataflow {
 	// Kafka Source
 	source := dataflow.NewKafkaSource[*Record](
 		"kafkaSource",
-		envStr("HOLO_KAFKA_TOPIC", "kmf"),
+		envStr("HOLO_KAFKA_TOPIC", "spike6"),
 		kk.DefaultKafkaConsumerConfig(),
 	)
 	source.SetParallelism(1)
