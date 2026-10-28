@@ -39,7 +39,7 @@ EnablePendingBatchTimeout: true
 PendingBatchTimeoutInterval: 200ms
 
 # Task placement policy: "random", "custom"
-TaskPlacementPolicy: "custom"
+TaskPlacementPolicy: "random"
 
 # [custom task placement] path to custom task placement file
 CustomTaskPlacementFile: "./scripts/taskPlacement/customPlacement.txt"

@@ -27,6 +27,7 @@ OUT="logs/kmf_${WORKLOAD}_$STAMP"
 
 mkdir -p "$OUT" ./bin
 
+date +%s.%N > "$OUT/producer_start.txt"
 if [[ "$WORKLOAD" == "spike" ]]; then
     PHASE_TOTAL=$((INITIAL_SECS + SPIKE_SECS + RECOVERY_SECS))
 
@@ -130,7 +131,16 @@ echo "Running workload=$WORKLOAD duration=${SECS}s topic=$TOPIC"
 echo "Output directory: $OUT"
 
 wait "$PRODUCER_PID"
-sleep 1
+
+# Let the backlog drain so the recovery phase is fully recorded.
+echo "Producer done; draining for ${DRAIN_SECS:-20}s ..."
+sleep "${DRAIN_SECS:-20}"
+
+# Health check: if any of these died mid-run, the graphs will be truncated.
+for p in coordinator worker batchingProducer; do
+    pgrep -f "[.]/bin/$p" >/dev/null || echo "NOTE: $p not running at end (check logs)"
+done
+grep -il "panic\|fatal" "$OUT"/*.log 2>/dev/null | sed "s|^|CRASH/PANIC found in: |" || true
 
 # Extract Sink latency records from worker logs.
 sed -n 's/.*\[SINK\] //p' "$OUT"/worker_*.log > "$OUT/sink.csv"
@@ -142,12 +152,7 @@ else
     echo "WARNING: metrics database not found" | tee "$OUT/metrics-warning.txt"
 fi
 
-# Merge framework metrics and Sink latency measurements.
-python3 scripts/batching/merge_metrics.py \
-    "$OUT/metricCollector.db" \
-    "$OUT/sink.csv" \
-    "$OUT/all_metrics.csv"
-
-echo "Sink data: $OUT/sink.csv"
-echo "Framework database: $OUT/metricCollector.db"
-echo "Combined metrics: $OUT/all_metrics.csv"
+python3 scripts/batching/plot_kmf.py "$OUT" "$OUT/kmf_${WORKLOAD}.png" \
+    --initial "$INITIAL_SECS" --spike "$SPIKE_SECS" --total "$SECS" \
+    --initial-rate "$INITIAL_RATE" --spike-rate "$SPIKE_RATE" --recovery-rate "$RECOVERY_RATE"
+echo "Graph: $OUT/kmf_${WORKLOAD}.png"

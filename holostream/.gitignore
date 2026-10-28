@@ -16,3 +16,4 @@ __pycache__/
 
 # Results folder
 results/logs/
+logs/
