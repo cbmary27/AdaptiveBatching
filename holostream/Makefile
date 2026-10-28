@@ -20,6 +20,9 @@ build_kafka_producer: cmd/kafkaProducer/kafkaProducer.go
 build_baseline_producer: batchExperiments/staticBatchingBenchmarks/producer/producer.go
 	go build -o ./bin/baselineProducer ./batchExperiments/staticBatchingBenchmarks/producer
 
+build_mapfilter_producer:
+	go build -o ./bin/batchingProducer ./batchExperiments/mapFilterPipeline/producer
+	
 # Build gRPC
 pb: $(PROTO_FILES)
 	protoc \
