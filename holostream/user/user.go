@@ -2,8 +2,10 @@ package user
 
 import (
 	"log"
+	"os"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
+	batching "github.com/CS-551/HoloStream/batchExperiments/mapFilterPipeline"
 	"github.com/CS-551/HoloStream/batchExperiments/staticBatchingBenchmarks"
 )
 
@@ -13,6 +15,12 @@ import (
 
 // Default dataflow
 func DefaultDataflow() *dataflow.Dataflow {
+
+	// HOLO_QUERY picks which pipeline to run
+	if os.Getenv("HOLO_QUERY") == "kafka-map-filter" {
+		log.Println("[Job INFO] run kafka-map-filter dataflow")
+		return batching.KafkaMapFilterDataflow()
+	}
 
 	log.Println("[Job INFO] run keyby baseline dataflow")
 	return staticBatchingBenchmarks.Keyby_Baseline_Query()

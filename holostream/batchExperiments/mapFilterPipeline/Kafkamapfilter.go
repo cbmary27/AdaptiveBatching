@@ -46,7 +46,8 @@ func KafkaMapFilterDataflow() *dataflow.Dataflow {
 		func(in *Record) *Record {
 			spin(mapWork)
 			burn() // optional extra cost, used to slow one worker
-			return in
+			out := *in
+			return &out
 		},
 	)
 	mapper.SetParallelism(envInt("HOLO_MAP_PARALLELISM", 2))
