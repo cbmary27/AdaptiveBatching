@@ -1,6 +1,6 @@
 ### Running Artificial Delay Experiments
 
-Jump to setup  [setup](#cloudlab-setup-once-per-experiment)
+Jump to [setup](#cloudlab-setup-once-per-experiment)
 
 | # | Pipeline | Setup |
 |---|---|---|
