@@ -170,23 +170,6 @@ scp -r <username>@<node0-hostname>:~/results/kmf ~/HoloStream-results/
 
 Plot in Colab: upload the three `metricCollector.db*` files and `sink.csv`, set `PHASES = [(0,180,4000,"baseline"),(180,215,12000,"spike"),(215,300,3000,"recovery")]` and `T_MAX = 315`. The sink input rate is about `HOLO_FILTER_KEEP_PCT`% of the source output rate, so the throughput panel's offered-load line applies to the source, not the sink.
 
-## Results (fill in from your run)
-
-| Phase    | Offered | Source out | Sink in | Mapper busy | Mapper queue | p50 | p99 |
-| -------- | ------- | ---------- | ------- | ----------- | ------------ | --- | --- |
-| Baseline | 4k      |            |         |             |              |     |     |
-| Spike    | 12k     |            |         |             |              |     |     |
-| Recovery | 3k      |            |         |             |              |     |     |
-
-Earlier single-machine laptop run (numbers read by eye from the graph):
-
--  During the spike the mapper goes from about 47% to 100% busy; the filter (about 30%) and sink (about 10%) have spare capacity, so the mapper is the bottleneck.
--  Source backpressure rises to about 0.9; mapper and filter backpressure stay near 0.
--  Mapper input queue wait rises to about 570 ms; the filter's stays near 0.
--  End-to-end latency rises about 40x, from about 0.2 s (p50) to about 7 s, and keeps climbing while the overload lasts. p50 and p99 move together.
--  Throughput is capped at about 10k rec/s against 12k offered.
--  Latency returns to baseline within seconds after the load drops to 3k rec/s.
-
 ## Troubleshooting
 
 | Symptom                                                                         | Cause / fix                                                                                                                                                                         |
