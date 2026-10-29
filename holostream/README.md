@@ -39,6 +39,10 @@ To deploy the job, we use Client to request the Coordinator. Since the dataflow 
 ```
 # 2. Running a pipeline on CloudLab (static batching)
 
+* For artificial delay experiments, refer to [`chris-work`](https://github.com/CS-551/Fall26-Team-8/tree/chris-work) branch
+   
+3. Workload Spikes
+
 ## How to run a pipeline on CloudLab
 
 The steps are the same for every pipeline. The few values that differ (placement file, topic variable, producer, number of workers) are in the **Pipeline reference** below; the steps point to it with a **Note**.
