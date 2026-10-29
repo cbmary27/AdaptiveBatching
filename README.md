@@ -4,7 +4,7 @@
 |---|---|---|
 | A | map-filter | 1 filter, +400µs per record after 150s |
 | B | map-filter | 2 filter instances (round robin), one gets +400µs after 60s |
-| C | KeyBy | 2 stateful worker instances (KeyBy), one gets +400µs after 150s |
+| C | KeyBy (In progress) | 2 stateful worker instances (KeyBy), one gets +400µs after 150s |
 
 ## Code
 
