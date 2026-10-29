@@ -1,4 +1,3 @@
-
 # Binary file
 bin/
 
@@ -16,6 +15,3 @@ __pycache__/
 
 # Results folder
 results/logs/
-
-# Midterm Results folder
-../MidtermResults/
