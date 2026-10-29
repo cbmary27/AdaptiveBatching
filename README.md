@@ -19,8 +19,6 @@ capacity, backpressure, and worker utilization.
 
 Refer to [link](https://github.com/CS-551/Fall26-Team-8/blob/main/holostream/README.md) for specific run instructions
 
-## Midterm Experiments:
-
 1. Varying batch size and timeout
    
 2. Introducing artificial delays to workers
