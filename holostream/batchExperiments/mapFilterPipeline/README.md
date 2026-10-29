@@ -14,7 +14,7 @@ Static-batching baseline under a sudden load spike: the offered load goes
 | `filter`      | 20 µs busy-wait  | keeps `HOLO_FILTER_KEEP_PCT` % of records (default 50), so sink input is about half of source output |
 | `sink`        | none             | logs `[SINK] unix_ms,count_per_sec,total,p50_ms,p99_ms,max_ms` every second                          |
 
-Code: `Kafkamapfilter.go`, `helpers.go`, `latency.go` (all `package batching`).
+Code: `Kafkamapfilter.go`, `helpers.go`, `latency.go` (all `package mapFilterPipeline`).
 
 ## Workload
 
