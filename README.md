@@ -23,4 +23,4 @@ capacity, backpressure, and worker utilization.
 
 Refer to instructions in [`chris-work`](https://github.com/CS-551/Fall26-Team-8/tree/chris-work) branch
    
-4. Workload Spikes
+3. Workload Spikes
