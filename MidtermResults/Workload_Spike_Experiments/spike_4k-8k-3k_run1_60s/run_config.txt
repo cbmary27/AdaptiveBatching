@@ -1,0 +1,9 @@
+topic=spike2
+workload=3
+duration=60s
+initial=4000/10s
+spike=8000/30s
+recovery=3000/20s
+records_emitted=340000
+batchsize=32768
+timeout=200ms

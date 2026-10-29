@@ -1,0 +1,24 @@
+2026/10/26 21:46:04 [Job INFO] run keyby baseline dataflow
+2026/10/26 21:46:04 API service starts listening on 10.10.1.1:9999 ...
+2026/10/26 21:46:04 Control plane service starts listening on 10.10.1.1:8888 ...
+2026/10/26 21:46:04 Metric collector service starts listening on 10.10.1.1:8887 ...
+2026/10/26 21:46:14 New Worker registered with worker id 0
+2026/10/26 21:46:24 New Worker registered with worker id 1
+2026/10/26 21:46:32 New Worker registered with worker id 2
+2026/10/26 21:46:35 New Worker registered with worker id 3
+2026/10/26 21:46:37 New Worker registered with worker id 4
+2026/10/26 21:46:45 [Placement policy] Use custom task placement policy
+2026/10/26 21:46:45 
+2026/10/26 21:46:45 [Custom Placement INFO] Placement plan:
+2026/10/26 21:46:45   1. Operator: mapper
+2026/10/26 21:46:45    - Worker ID: 2, Address: 10.10.1.2:8900
+2026/10/26 21:46:45   2. Operator: sink
+2026/10/26 21:46:45    - Worker ID: 0, Address: 10.10.1.1:8900
+2026/10/26 21:46:45   3. Operator: source
+2026/10/26 21:46:45    - Worker ID: 1, Address: 10.10.1.1:8910
+2026/10/26 21:46:45   4. Operator: worker
+2026/10/26 21:46:45    - Worker ID: 3, Address: 10.10.1.3:8900
+2026/10/26 21:46:45    - Worker ID: 4, Address: 10.10.1.4:8900
+2026/10/26 21:46:45 
+2026/10/26 21:46:45 All tasks deployed and running!
+2026/10/26 21:53:41 Error receiving message: rpc error: code = Canceled desc = context canceled

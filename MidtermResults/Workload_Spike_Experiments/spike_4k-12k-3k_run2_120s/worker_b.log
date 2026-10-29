@@ -1,0 +1,10 @@
+2026/10/27 06:46:09 [Job INFO] run keyby baseline dataflow
+2026/10/27 06:46:09 Data plane service starts listening on port 8910 ...
+2026/10/27 06:46:09 State comm service starts listening on 0.0.0.0:8911 ...
+2026/10/27 06:46:09 [info] Worker ID assigned by Coordinator: 1
+2026/10/27 06:46:09 Registration to Coordinator success!
+2026/10/27 06:46:41 Worker 1:8910 (WorkerId:DataPlanePort) received task [source]
+2026/10/27 06:46:41 [info] Setup Source with replica ID: 0
+2026/10/27 06:46:41 [Task source INFO] Connecting to downstream workerId:2  dataPlaneAddr:"10.10.1.2:8900"
+2026/10/27 06:46:41 Task initialized! Waiting for upstream connections...
+2026/10/27 06:46:41 [info] Pending batch timeout is enabled

@@ -1,0 +1,22 @@
+2026/10/28 12:05:48 [Job INFO] run shared Kafka map-filter pipeline (parallelism 1 by default)
+2026/10/28 12:05:48 Control plane service starts listening on 10.10.1.1:8888 ...
+2026/10/28 12:05:48 API service starts listening on 10.10.1.1:9999 ...
+2026/10/28 12:05:48 Metric collector service starts listening on 10.10.1.1:8887 ...
+2026/10/28 12:05:53 New Worker registered with worker id 0
+2026/10/28 12:05:58 New Worker registered with worker id 1
+2026/10/28 12:06:04 New Worker registered with worker id 2
+2026/10/28 12:06:07 New Worker registered with worker id 3
+2026/10/28 12:06:17 [Placement policy] Use custom task placement policy
+2026/10/28 12:06:17 
+2026/10/28 12:06:17 [Custom Placement INFO] Placement plan:
+2026/10/28 12:06:17   1. Operator: filter
+2026/10/28 12:06:17    - Worker ID: 3, Address: 10.10.1.3:8900
+2026/10/28 12:06:17   2. Operator: kafkaSource
+2026/10/28 12:06:17    - Worker ID: 0, Address: 10.10.1.1:8900
+2026/10/28 12:06:17   3. Operator: mapper
+2026/10/28 12:06:17    - Worker ID: 2, Address: 10.10.1.2:8900
+2026/10/28 12:06:17   4. Operator: sink
+2026/10/28 12:06:17    - Worker ID: 1, Address: 10.10.1.1:8910
+2026/10/28 12:06:17 
+2026/10/28 12:06:17 All tasks deployed and running!
+2026/10/28 12:10:16 Error receiving message: rpc error: code = Canceled desc = context canceled
