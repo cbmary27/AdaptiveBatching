@@ -14,13 +14,3 @@ capacity, backpressure, and worker utilization.
 
 ## Status
 - **Midterm:** studied static batching, added metrics, ran baseline experiments on CloudLab
-
-## How to run our Midterm Experiments:
-
-1. Varying batch size and timeout
-   
-2. Introducing artificial delays to workers
-
-Refer to instructions in [`chris-work`](https://github.com/CS-551/Fall26-Team-8/tree/chris-work) branch
-   
-3. Workload Spikes
