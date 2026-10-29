@@ -1,8 +1,7 @@
 # Experiment 3: Workload spike (Kafka map-filter, static batching)
 
 Static-batching baseline under a sudden load spike: the offered load goes
-4,000 -> 12,000 -> 3,000 records/s over 300 s. Put this file at
-`batchExperiments/mapFilterPipeline/README.md`.
+4,000 -> 12,000 -> 3,000 records/s over 300 s.
 
 ## Pipeline
 
@@ -161,14 +160,12 @@ scp -r <username>@<node0-hostname>:~/results/kmf ~/HoloStream-results/
 
 ## Output
 
-| File                                              | Contents                                                                                                                     |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `metricDB/metricCollector.db`                     | framework metrics: input/output rate, idle rate, backpressure, queue time, processing time (one row per metric every 200 ms) |
-| `sink.csv`                                        | end-to-end latency (p50, p99, max) and records/s at the sink, one row per second                                             |
-| `coordinator.log`, `worker_a.log`, `worker_b.log` | raw logs                                                                                                                     |
-| `producer.log`                                    | producer rate and phase log                                                                                                  |
-
-Plot in Colab: upload the three `metricCollector.db*` files and `sink.csv`, set `PHASES = [(0,180,4000,"baseline"),(180,215,12000,"spike"),(215,300,3000,"recovery")]` and `T_MAX = 315`. The sink input rate is about `HOLO_FILTER_KEEP_PCT`% of the source output rate, so the throughput panel's offered-load line applies to the source, not the sink.
+| File                                              | Contents                                                                                                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `metricDB/metricCollector.db`                     | input/output rate, idle rate, backpressure, queue time, processing time (one row per metric every 200 ms) |
+| `sink.csv`                                        | end-to-end latency (p50, p99, max) and records/s at the sink, one row per second                          |
+| `coordinator.log`, `worker_a.log`, `worker_b.log` | raw logs                                                                                                  |
+| `producer.log`                                    | producer rate and phase log                                                                               |
 
 ## Troubleshooting
 
