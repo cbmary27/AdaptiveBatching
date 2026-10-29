@@ -1,0 +1,12 @@
+2026/10/28 08:32:15 [Job INFO] run kafka map-filter dataflow
+2026/10/28 08:32:15 [Straggler] ARTIFICIAL_DELAY=400µs after 1m0s
+2026/10/28 08:32:15 Data plane service starts listening on port 8900 ...
+2026/10/28 08:32:15 State comm service starts listening on 0.0.0.0:8901 ...
+2026/10/28 08:32:15 [info] Worker ID assigned by Coordinator: 3
+2026/10/28 08:32:15 Registration to Coordinator success!
+2026/10/28 08:33:25 Worker 3:8900 (WorkerId:DataPlanePort) received task [filter]
+2026/10/28 08:33:25 [Task filter INFO] Connecting to downstream workerId:1 dataPlaneAddr:"10.10.1.1:8910"
+2026/10/28 08:33:25 Task initialized! Waiting for upstream connections...
+2026/10/28 08:33:25 [info] Pending batch timeout is enabled
+2026/10/28 08:33:25 [filter Supplier] New upstream added from operator mapper. Current number of upstreams: 1
+2026/10/28 08:40:45 [Worker 3 Terminated] Worker shut down by terminated Coordinator
