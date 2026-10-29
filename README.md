@@ -19,6 +19,8 @@ capacity, backpressure, and worker utilization.
 
 1. Varying batch size and timeout
    
-2. Introducing a delay to a worker
+2. Introducing artificial delays to workers
+
+Refer to instructions in [`chris-work`](https://github.com/CS-551/Fall26-Team-8/tree/chris-work) branch
    
-3. Workload Spikes
+4. Workload Spikes
