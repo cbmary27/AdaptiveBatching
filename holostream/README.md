@@ -1,5 +1,3 @@
-# 1. Running the Kafka Source -> Mapper -> Filter -> Sink pipeline on CloudLab (static batching)
-
 * For artificial delay experiments, refer to [`chris-work`](https://github.com/CS-551/Fall26-Team-8/tree/chris-work) branch
 
 ## How to run the pipeline on CloudLab
