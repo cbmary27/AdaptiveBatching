@@ -1,4 +1,4 @@
-package batching
+package mapFilterPipeline
 
 import (
 	"time"
@@ -8,19 +8,22 @@ import (
 	kk "github.com/CS-551/HoloStream/kafka"
 )
 
-// Producer -> Kafka -> KafkaSource -> Map (x2) -> Filter (x2) -> Sink
+// KafkaSource -> Map -> Filter -> Sink
+
 //
-// Both hops use the round-robin collector (one pending batch per sender).
+// Record fields:
+// V1 = creation timestamp in nanoseconds
+// V2 = sequence number
+// V3 = payload
 //
-// Record: V1 = creation time (ns), V2 = sequence number, V3 = filler payload
-// The sink uses V1 to log end-to-end latency (see latency.go).
-//
-// Env knobs (same value for the coordinator and ALL workers):
-//   HOLO_MAP_PARALLELISM     default 2
-//   HOLO_FILTER_PARALLELISM  default 2
-//   HOLO_FILTER_KEEP_PCT     default 50 (% of records the filter keeps)
-//   HOLO_KAFKA_TOPIC         default "kmf" (must match the producer -topic)
-//   HOLO_MAP_DELAY_US / HOLO_DELAY_FILE: extra per-record cost, see helpers.go
+// Environment variables:
+// HOLO_KAFKA_TOPIC
+// HOLO_MAP_PARALLELISM
+// HOLO_FILTER_PARALLELISM
+// HOLO_FILTER_KEEP_PCT
+// HOLO_MAP_DELAY_US
+// HOLO_DELAY_FILE
+
 
 type Record = tuple.Tuple3[int64, int64, string]
 
@@ -33,27 +36,33 @@ func KafkaMapFilterDataflow() *dataflow.Dataflow {
 
 	df := dataflow.NewDataflow()
 
+	// Kafka Source
 	source := dataflow.NewKafkaSource[*Record](
 		"kafkaSource",
-		envStr("HOLO_KAFKA_TOPIC", "kmf"),
+		envStr("HOLO_KAFKA_TOPIC", "spike6"),
 		kk.DefaultKafkaConsumerConfig(),
 	)
 	source.SetParallelism(1)
 	dataflow.AddOperator(df, source)
 
+
+	// Map Operator
 	mapper := dataflow.NewMapper(
 		"mapper",
 		func(in *Record) *Record {
 			spin(mapWork)
-			burn() // optional extra cost, used to slow one worker
+			burn()
 			out := *in
-			return &out
+         return &out
 		},
 	)
 	mapper.SetParallelism(envInt("HOLO_MAP_PARALLELISM", 1))
 	dataflow.AddOperator(df, mapper)
 
+	// Filter operator
 	keepPct := int64(envInt("HOLO_FILTER_KEEP_PCT", 50))
+
+
 	filter := dataflow.NewFilter(
 		"filter",
 		func(in *Record) bool {
