@@ -49,6 +49,14 @@ type Configuration struct {
 	// EnablePendingBatchTimeout is true
 	PendingBatchTimeoutInterval time.Duration `yaml:"PendingBatchTimeoutInterval"`
 
+	// Adaptive batching: bounds for the runtime batch size limit (bytes)
+	MinBatchSize int64 `yaml:"MinBatchSize"`
+	MaxBatchSize int64 `yaml:"MaxBatchSize"`
+
+	// Adaptive batching: bounds for the runtime pending batch timeout
+	MinPendingBatchTimeout time.Duration `yaml:"MinPendingBatchTimeout"`
+	MaxPendingBatchTimeout time.Duration `yaml:"MaxPendingBatchTimeout"`
+
 	// Task placement policy: "random", "custom"
 	TaskPlacementPolicy string `yaml:"TaskPlacementPolicy"`
 
