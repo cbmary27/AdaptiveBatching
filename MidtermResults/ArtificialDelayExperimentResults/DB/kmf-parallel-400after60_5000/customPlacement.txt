@@ -1,0 +1,5 @@
+kafkaSource: 10.10.1.1
+sink: 10.10.1.1
+mapper: 10.10.1.2
+filter: 10.10.1.3
+filter: 10.10.1.4

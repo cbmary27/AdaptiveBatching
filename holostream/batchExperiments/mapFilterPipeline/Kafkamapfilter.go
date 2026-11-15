@@ -70,9 +70,7 @@ func KafkaMapFilterDataflow() *dataflow.Dataflow {
 			return in.V2%100 < keepPct
 		},
 	)
-
-
-	filter.SetParallelism(envInt("HOLO_FILTER_PARALLELISM",1))
+	filter.SetParallelism(envInt("HOLO_FILTER_PARALLELISM", 1))
 	dataflow.AddOperator(df, filter)
 
 	sink := dataflow.NewSink("sink", newLatencySink())

@@ -1,0 +1,11 @@
+2026/10/28 08:29:37 [Job INFO] run kafka map-filter dataflow
+2026/10/28 08:29:37 Data plane service starts listening on port 8900 ...
+2026/10/28 08:29:37 State comm service starts listening on 0.0.0.0:8901 ...
+2026/10/28 08:29:37 [info] Worker ID assigned by Coordinator: 0
+2026/10/28 08:29:37 Registration to Coordinator success!
+2026/10/28 08:33:25 Worker 0:8900 (WorkerId:DataPlanePort) received task [kafkaSource]
+2026/10/28 08:33:25 [info] Setup Source with replica ID: 0
+2026/10/28 08:33:25 [Task kafkaSource INFO] Connecting to downstream workerId:2 dataPlaneAddr:"10.10.1.2:8900"
+2026/10/28 08:33:25 Task initialized! Waiting for upstream connections...
+2026/10/28 08:33:25 [info] Pending batch timeout is enabled
+2026/10/28 08:40:45 [Worker 0 Terminated] Worker shut down by terminated Coordinator

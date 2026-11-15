@@ -1,0 +1,11 @@
+2026/10/28 12:05:53 [Job INFO] run shared Kafka map-filter pipeline (parallelism 1 by default)
+2026/10/28 12:05:53 Data plane service starts listening on port 8900 ...
+2026/10/28 12:05:53 State comm service starts listening on 0.0.0.0:8901 ...
+2026/10/28 12:05:53 [info] Worker ID assigned by Coordinator: 0
+2026/10/28 12:05:53 Registration to Coordinator success!
+2026/10/28 12:06:17 Worker 0:8900 (WorkerId:DataPlanePort) received task [kafkaSource]
+2026/10/28 12:06:17 [info] Setup Source with replica ID: 0
+2026/10/28 12:06:17 [Task kafkaSource INFO] Connecting to downstream workerId:2  dataPlaneAddr:"10.10.1.2:8900"
+2026/10/28 12:06:17 [info] Pending batch timeout is enabled
+2026/10/28 12:06:17 Task initialized! Waiting for upstream connections...
+2026/10/28 12:10:16 Error tcp sending: write tcp 10.10.1.1:33606->10.10.1.2:8900: write: connection reset by peer

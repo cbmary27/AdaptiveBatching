@@ -1,0 +1,29 @@
+2026/10/27 06:47:10 [WORKLOAD] id=3 type=spike topic=spike4 total=2m0s
+2026/10/27 06:47:10 [PHASE] initial duration=20s rate=4000 records/sec
+2026/10/27 06:47:10 [PHASE] spike duration=1m0s rate=12000 records/sec
+2026/10/27 06:47:10 [PHASE] recovery duration=40s rate=3000 records/sec
+2026/10/27 06:47:15 Kafka producer (10.10.1.1) output rate: 4000
+2026/10/27 06:47:20 Kafka producer (10.10.1.1) output rate: 4000
+2026/10/27 06:47:25 Kafka producer (10.10.1.1) output rate: 4008
+2026/10/27 06:47:30 Kafka producer (10.10.1.1) output rate: 4016
+2026/10/27 06:47:35 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:47:40 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:47:45 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:47:50 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:47:55 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:48:00 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:48:05 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:48:10 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:48:15 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:48:20 Kafka producer (10.10.1.1) output rate: 12000
+2026/10/27 06:48:25 Kafka producer (10.10.1.1) output rate: 12000.2
+2026/10/27 06:48:30 Kafka producer (10.10.1.1) output rate: 11987.8
+2026/10/27 06:48:35 Kafka producer (10.10.1.1) output rate: 3000
+2026/10/27 06:48:40 Kafka producer (10.10.1.1) output rate: 3000
+2026/10/27 06:48:45 Kafka producer (10.10.1.1) output rate: 3000
+2026/10/27 06:48:50 Kafka producer (10.10.1.1) output rate: 3000
+2026/10/27 06:48:55 Kafka producer (10.10.1.1) output rate: 3000
+2026/10/27 06:49:00 Kafka producer (10.10.1.1) output rate: 3000
+2026/10/27 06:49:05 Kafka producer (10.10.1.1) output rate: 3000
+2026/10/27 06:49:10 [WORKLOAD] finished id=3 records_emitted=920000 elapsed=2m0s
+2026/10/27 06:49:10 Kafka producer (10.10.1.1) output rate: 2988

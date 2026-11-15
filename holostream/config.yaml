@@ -27,6 +27,11 @@ BufferSleepInterval: 1ms
 # Batch size: # of max bytes a batch can hold (after serialization)
 BatchSize: 32768
 
+# Just starter values
+# Adaptive batching: bounds for the runtime batch size limit (bytes)
+MinBatchSize: 1024
+MaxBatchSize: 32768
+
 # For pre-allocated batch in batch pool, default initial # of allocated record
 # slots
 PreAllocatedBatchInitCapacity: 2000
@@ -37,6 +42,10 @@ EnablePendingBatchTimeout: true
 # Collector pending batch timeout flush interval
 # This is only used when EnablePendingBatchTimeout is true
 PendingBatchTimeoutInterval: 200ms
+
+# Adaptive batching: bounds for the runtime pending batch timeout
+MinPendingBatchTimeout: 10ms
+MaxPendingBatchTimeout: 200ms
 
 # Task placement policy: "random", "custom"
 TaskPlacementPolicy: "random"

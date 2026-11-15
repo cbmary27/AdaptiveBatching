@@ -3,7 +3,7 @@
 # Each line indicate the placement for a task:
 # [operator id]: [worker IP address]
 
-kafkaSource: 10.10.1.1
-mapper: 10.10.1.2
-filter: 10.10.1.3
-sink: 10.10.1.1
+source: 127.0.0.1
+statefulMapper: 127.0.0.1
+statefulMapper: 127.0.0.1
+sink: 127.0.0.1
