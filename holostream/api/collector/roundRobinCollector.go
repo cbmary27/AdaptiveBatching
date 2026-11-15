@@ -96,8 +96,8 @@ func (c *RoundRobinCollector[T]) Emit(t tuple.Tuple) {
 		c.flushPendingBatch()
 
 		// Check if the new record itself exceeds the batch size limit
-		if recordSize > batchSize {
-			log.Fatalln("Record size exceeds batch size limit - no support!")
+		if _, maxSize := c.batchSizeBounds(); recordSize > int(maxSize) {
+			log.Fatalln("Record size exceeds max batch size - no support!")
 		}
 	}
 
