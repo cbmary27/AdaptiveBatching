@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"fmt"
 	"log"
 	"reflect"
 	"sync"
@@ -85,6 +86,13 @@ type CollectorBase[T tuple.Tuple] struct {
 	// Store the global config
 	Config *configuration.Configuration
 
+	// Runtime pending batch timeout: how long a batch may wait after its
+	// first record before the timeout routine flushes it. Starts from
+	// Config.PendingBatchTimeoutInterval and can be changed while running via
+	// SetPendingBatchTimeout(). Always read and written under the collector
+	// lock (the global Config is NOT modified).
+	PendingBatchTimeout time.Duration
+
 	// Downstreams: mapping from workerId to Downstream structure
 	Downstreams map[uint16]*network.Downstream[T]
 
@@ -168,6 +176,7 @@ func (c *CollectorBase[T]) SetupCollectorBase(
 	}
 
 	c.Config = config
+	c.PendingBatchTimeout = config.PendingBatchTimeoutInterval
 	c.Downstreams = downstreams
 	c.MetricCollector = metricCollector
 
@@ -341,25 +350,108 @@ func (c *CollectorBase[T]) broadcastWatermarkHelper(wm *buffer.Watermark) {
 	}
 }
 
-// Timer timeout routine
+// Fallback wake-up cap for the timeout routine when MinPendingBatchTimeout is
+// not configured (it has no default)
+const defaultTimeoutPollCap = 10 * time.Millisecond
+
+// Never sleep less than this, to avoid spinning when a deadline is imminent
+const minTimeoutSleep = time.Millisecond
+
+// Validate a requested pending batch timeout against the configured bounds.
+// A bound of 0 means "not configured" and is not enforced.
+func validatePendingBatchTimeout(d, minTimeout, maxTimeout time.Duration) error {
+
+	if d <= 0 {
+		return fmt.Errorf("pending batch timeout must be positive, got %v", d)
+	}
+	if minTimeout > 0 && d < minTimeout {
+		return fmt.Errorf("pending batch timeout %v is below minimum %v", d, minTimeout)
+	}
+	if maxTimeout > 0 && d > maxTimeout {
+		return fmt.Errorf("pending batch timeout %v is above maximum %v", d, maxTimeout)
+	}
+	return nil
+}
+
+// Time left before a batch whose first record arrived at firstRecordTime
+// must be flushed. <= 0 means the batch is already overdue.
+func remainingTimeout(
+	firstRecordTime, now time.Time,
+	timeout time.Duration,
+) time.Duration {
+	return timeout - now.Sub(firstRecordTime)
+}
+
+// Change the pending batch timeout while the collector is running.
+//
+// The change is applied under the collector lock (the same lock Emit and all
+// flush paths use) and takes effect immediately, including for batches that
+// are already pending: their deadline is FirstRecordTime + the new timeout,
+// so a batch that is already older than the new timeout is flushed on the
+// next timeout routine wake-up. Nothing is flushed, moved or dropped here.
+//
+// If the collector is paused (stop-and-restart), this blocks until it is
+// resumed. Must not be called from the goroutine that paused the collector.
+func (c *CollectorBase[T]) SetPendingBatchTimeout(d time.Duration) error {
+
+	err := validatePendingBatchTimeout(
+		d,
+		c.Config.MinPendingBatchTimeout,
+		c.Config.MaxPendingBatchTimeout,
+	)
+	if err != nil {
+		return err
+	}
+
+	c.Lock()
+	c.PendingBatchTimeout = d
+	c.Unlock()
+	return nil
+}
+
+// Timeout for the pending batch of a given downstream. Must be called with the
+// collector lock held. Today there is one timeout per collector; this is the
+// single place to change to support per-downstream timeouts later.
+func (c *CollectorBase[T]) timeoutFor(workerID uint16) time.Duration {
+	return c.PendingBatchTimeout
+}
+
+// Timer timeout routine.
+//
+// Each batch has its own deadline: its first record time + the current
+// timeout. No per-batch timers are created; this single routine wakes up,
+// and under the collector lock asks the collector to flush every batch whose
+// deadline has passed. The executor returns the time left until the earliest
+// remaining deadline and whether any non-empty batch is still pending.
+//
+// The routine never sleeps longer than MinPendingBatchTimeout, so a decrease
+// of the timeout is noticed within that time, and a batch that starts right
+// after a wake-up is checked at most that late.
 func (c *CollectorBase[T]) monitorTimerTimeout(
-	flushPendingBatchExecutor func(),
+	flushExpiredExecutor func(now time.Time) (time.Duration, bool),
 ) {
 
 	log.Println("[info] Pending batch timeout is enabled")
-	timeoutInterval := c.Config.PendingBatchTimeoutInterval
 
-	// Periodically triggers timeout
+	pollCap := c.Config.MinPendingBatchTimeout
+	if pollCap <= 0 {
+		pollCap = defaultTimeoutPollCap
+	}
+
 	for {
-		time.Sleep(timeoutInterval)
-
 		// Timer timeout is synchronized
 		c.Lock()
-
-		// Flush the pending batch
-		flushPendingBatchExecutor()
-
+		remaining, hasPending := flushExpiredExecutor(time.Now())
 		c.Unlock()
+
+		sleep := pollCap
+		if hasPending && remaining < sleep {
+			sleep = remaining
+		}
+		if sleep < minTimeoutSleep {
+			sleep = minTimeoutSleep
+		}
+		time.Sleep(sleep)
 	}
 }
 

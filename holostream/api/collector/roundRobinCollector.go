@@ -2,6 +2,7 @@ package collector
 
 import (
 	"log"
+	"time"
 
 	"github.com/CS-551/HoloStream/api/tuple"
 	"github.com/CS-551/HoloStream/internal/buffer"
@@ -66,7 +67,7 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
-		go c.monitorTimerTimeout(c.flushPendingBatch)
+		go c.monitorTimerTimeout(c.flushExpiredPendingBatch)
 	}
 
 	// Start the watermark generator routine if it's enabled
@@ -249,4 +250,28 @@ func (c *RoundRobinCollector[T]) flushPendingBatch() {
 		// Reset the current pending batch with a new one
 		c.CurBatch = buffer.AllocateOutputBatch[T]()
 	}
+}
+
+// Flush the pending batch only if its timeout deadline has passed. Returns the
+// time left until the deadline and whether a non-empty batch is still pending.
+// This is always executed in a synchronized manner
+func (c *RoundRobinCollector[T]) flushExpiredPendingBatch(
+	now time.Time,
+) (time.Duration, bool) {
+
+	if c.CurBatch.TotalNumRecords == 0 {
+		return 0, false
+	}
+
+	remaining := remainingTimeout(
+		c.CurBatch.FirstRecordTime,
+		now,
+		c.PendingBatchTimeout,
+	)
+	if remaining <= 0 {
+		c.flushPendingBatch()
+		return 0, false
+	}
+
+	return remaining, true
 }
