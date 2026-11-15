@@ -110,6 +110,9 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 	// Emiting record is synchronized
 	c.Lock()
 
+	// Team 8: read this collector's batch size once per record
+	batchSize := int(c.GetBatchSize())
+
 	// Determine which downstream task to go based on key partition
 	downstreamWorkerId := c.RoutingTable.KeyToWorkerID(serializedKey)
 	downstream := c.getDownstreamByWorkerID(downstreamWorkerId)
@@ -117,7 +120,7 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 	recordSize := c.GetSize(t)
 
 	// Check if current batch has sufficient space to hold the record
-	if recordSize+int(targetBatch.TotalNumBytes) > int(c.Config.BatchSize) {
+	if recordSize+int(targetBatch.TotalNumBytes) > batchSize {
 
 		// Current batch is full and cannot hold the record
 		// Flush the current batch first - push the batch into the output
@@ -128,7 +131,7 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 		c.CurBatches[downstreamWorkerId] = buffer.AllocateOutputBatch[T]()
 
 		// Check if the record size itself exceeds the batch size limit
-		if recordSize > int(c.Config.BatchSize) {
+		if recordSize > batchSize {
 			log.Fatalln("Record size exceeds batch size limit - no support!")
 		}
 	}

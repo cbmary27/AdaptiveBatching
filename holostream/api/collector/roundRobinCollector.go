@@ -86,14 +86,17 @@ func (c *RoundRobinCollector[T]) Emit(t tuple.Tuple) {
 	// Emiting record is synchronized
 	c.Lock()
 
+	// Team 8: read collector's batch size once per record
+	batchSize := int(c.GetBatchSize())
+
 	// Check if current batch has sufficient space to hold the new record
-	if recordSize+int(c.CurBatch.TotalNumBytes) > int(c.Config.BatchSize) {
+	if recordSize+int(c.CurBatch.TotalNumBytes) > batchSize {
 
 		// Current batch is full and cannot hold the record -> flush it
 		c.flushPendingBatch()
 
 		// Check if the new record itself exceeds the batch size limit
-		if recordSize > int(c.Config.BatchSize) {
+		if recordSize > batchSize {
 			log.Fatalln("Record size exceeds batch size limit - no support!")
 		}
 	}
