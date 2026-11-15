@@ -103,12 +103,12 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 	// So we need at most extra 18 bytes for the batch byte buffer
 
 	//Team 8
-	//This batch size would have to be the maximum batch size. The configuration right now
+	//The configuration right now
 	//allows batch sizes of any size < Config.BatchSize to go through
 	//So the limit should be the maximum batch size
 	buf = make([]byte, downstream.Config.BatchSize+18)
 
-	// Team-8: the network buffer never grows past the max batch size
+	// Team 8: the network buffer never grows past the max batch size
 	// (0 in configuration.Default(), e.g. in tests: fall back to BatchSize)
 	maxBatchSize := downstream.Config.MaxBatchSize
 	if maxBatchSize <= 0 {
@@ -138,7 +138,7 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 		// This is a regular Batch element
 		case *buffer.Batch[T]:
 
-			// Team-8: grow the network buffer if this batch does not fit.
+			// Team 8: grow the network buffer if this batch does not fit.
 			// TotalNumBytes is the encoded size of the records, known before
 			// encoding. The (possibly bigger) buffer is kept and reused for
 			// the following batches
