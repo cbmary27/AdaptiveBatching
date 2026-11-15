@@ -150,6 +150,11 @@ func Default() *Configuration {
 		PreAllocatedBatchInitCapacity:  2000,
 		EnablePendingBatchTimeout:      true,
 		PendingBatchTimeoutInterval:    200 * time.Millisecond,
+		// Team 8: adaptive batching bounds (same as config.yaml)
+		MinBatchSize:           1024,
+		MaxBatchSize:           131072,
+		MinPendingBatchTimeout: 10 * time.Millisecond,
+		MaxPendingBatchTimeout: 200 * time.Millisecond,
 		TaskPlacementPolicy:            "random",
 		CustomTaskPlacementFile:        "./scripts/taskPlacement/customPlacement.txt",
 		// State service config
