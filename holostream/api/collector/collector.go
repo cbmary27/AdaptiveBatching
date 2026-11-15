@@ -110,8 +110,8 @@ type CollectorBase[T tuple.Tuple] struct {
 
 	// Pointer to the MetricCollector. This is used to update output related
 	// metrics during runtime
-	MetricCollector *metric.
-	
+	MetricCollector *metric.MetricCollector
+
 	// Team 8 addition
 	// This si the collector's own batch size and limit in bytes
 	batchSize atomic.Int64
