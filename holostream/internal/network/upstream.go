@@ -68,6 +68,15 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 	// So we need at most extra 18 bytes for the batch byte buffer
 	buf := make([]byte, upstream.Config.BatchSize+18)
 
+	// Team-8: the network buffer never grows past the max batch size
+	// (0 in configuration.Default(), e.g. in tests: fall back to BatchSize).
+	// This also rejects a corrupt header claiming a huge batch size
+	maxBatchSize := upstream.Config.MaxBatchSize
+	if maxBatchSize <= 0 {
+		maxBatchSize = upstream.Config.BatchSize
+	}
+	maxBufSize := int(maxBatchSize) + 18
+
 	var ok bool
 	var offset int
 	var err error
@@ -145,6 +154,17 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 			networkPushTime, _, err = raw.UnmarshalInt64(buf[10:])
 			if err != nil {
 				log.Fatalf("Error decoding batch metadata: %v", err)
+			}
+
+			// Team-8: grow the network buffer if this batch does not fit. The
+			// batch size is known from the header read above. The 18 header
+			// bytes are copied into the new buffer, and the (possibly bigger)
+			// buffer is kept and reused for the following batches
+			if neededSize := 18 + int(batchSize); neededSize > len(buf) {
+				buf, err = growBuffer(buf, neededSize, 18, maxBufSize)
+				if err != nil {
+					log.Fatalf("[Team-8] upstream: %v", err)
+				}
 			}
 
 			// Read actual batch data
