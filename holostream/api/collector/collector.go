@@ -113,7 +113,7 @@ type CollectorBase[T tuple.Tuple] struct {
 	MetricCollector *metric.MetricCollector
 
 	// Team 8 addition
-	// This si the collector's own batch size and limit in bytes
+	// This is the collector's own batch size and limit in bytes
 	batchSize atomic.Int64
 }
 
