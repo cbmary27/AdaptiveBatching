@@ -1,9 +1,16 @@
 package network
 
-import "fmt"
+import (
+	"fmt"
+	"os"
+)
 
 // Team 8: bytes in front of the batch data (type, size, num records, push time)
 const batchHeaderSize = 18
+
+// Team 8: HOLO_BATCH_LOG=1 logs every batch that fits the current network
+// buffer (batches that grow the buffer are logged by the grow log)
+var logBatches = os.Getenv("HOLO_BATCH_LOG") != ""
 
 // Team 8: Return a buffer that holds at least neededSize bytes. If buf is
 // already big enough, it is returned as is. Otherwise a new

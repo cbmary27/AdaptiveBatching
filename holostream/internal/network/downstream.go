@@ -143,10 +143,28 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 			// encoding. The (possibly bigger) buffer is kept and reused for
 			// the following batches
 			if neededSize := 18 + int(value.TotalNumBytes); neededSize > len(buf) {
+				oldSize := len(buf)
 				buf, err = growBuffer(buf, neededSize, 0, maxBufSize)
 				if err != nil {
 					log.Fatalf("[Team-8] %s: %v", downstream.OperatorName, err)
 				}
+				// Team 8: log each time the send buffer grows
+				log.Printf("[Team 8] %s -> %s: send buffer grew %d -> %d bytes (batch needs %d)",
+					downstream.OperatorName, downstream.DownstreamAddr,
+					oldSize, len(buf), neededSize)
+
+				// Team 8: check the grown buffer fits the batch and stays
+				// within the max
+				if len(buf) < neededSize || len(buf) > maxBufSize {
+					log.Fatalf("[Team 8] %s -> %s: send buffer size %d is wrong (batch needs %d, max %d)",
+						downstream.OperatorName, downstream.DownstreamAddr,
+						len(buf), neededSize, maxBufSize)
+				}
+			} else if logBatches {
+				// Team 8: log the batch size when the send buffer is not changed
+				log.Printf("[Team 8] %s -> %s: sent batch %d bytes, %d records (send buffer %d)",
+					downstream.OperatorName, downstream.DownstreamAddr,
+					value.TotalNumBytes, value.TotalNumRecords, len(buf))
 			}
 
 			// Record the time when the batch is consumed from the output buffer
@@ -173,6 +191,15 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 			offset = 18
 			for _, record := range value.Records {
 				offset += encoder(record, buf[offset:])
+			}
+
+			// Team 8: check the whole batch was encoded into the buffer: the
+			// encoded bytes must match the batch size written in the header,
+			// since the receiver reads exactly that many bytes
+			if offset != 18+int(value.TotalNumBytes) {
+				log.Fatalf("[Team 8] %s -> %s: encoded %d bytes of batch data, header says %d",
+					downstream.OperatorName, downstream.DownstreamAddr,
+					offset-18, value.TotalNumBytes)
 			}
 
 		// This is a DrainBarrier element
