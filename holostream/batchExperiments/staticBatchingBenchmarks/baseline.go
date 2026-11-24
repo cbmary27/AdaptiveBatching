@@ -1,9 +1,12 @@
 package staticBatchingBenchmarks
 
 import (
+	"bufio"
+	"fmt"
 	"log"
 	"os"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
@@ -39,11 +42,17 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 		topic = BASELINE_DEFAULT_TOPIC
 	}
 
+	// Team 8: one Kafka consumer group per topic. With the shared default
+	// group, a new run's source had to wait ~45 s for the previous run's
+	// (killed) consumer to time out, and records piled up in Kafka meanwhile
+	consumerConfig := kk.DefaultKafkaConsumerConfig()
+	consumerConfig.SetKey("group.id", "baseline-"+topic)
+
 	// Define Kafka Source
 	source := dataflow.NewKafkaSource[*BaselineRecord](
 		"source",
 		topic,
-		kk.DefaultKafkaConsumerConfig(),
+		consumerConfig,
 	)
 	source.SetParallelism(1)
 	dataflow.AddOperator(df, source)
@@ -98,8 +107,11 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 	var latencies []int64
 	var total int64
 	lastPrint := time.Now()
+	latencyFile := newLatencyFile(os.Getenv("HOLO_SINK_LATENCY_FILE"))
 	sink := dataflow.NewSink("sink", func(in *BaselineRecord) {
-		latencies = append(latencies, time.Now().UnixNano()-in.V1)
+		now := time.Now().UnixNano()
+		latencies = append(latencies, now-in.V1)
+		latencyFile.add(now, now-in.V1)
 		total++
 		if time.Since(lastPrint) >= time.Second {
 			logLatency(latencies, total)
@@ -137,4 +149,50 @@ func logLatency(lat []int64, total int64) {
 		"[SINK] %d,%d,%d,%.2f,%.2f,%.2f\n",
 		time.Now().UnixMilli(), len(lat), total, p(0.50), p(0.99), p(1.0),
 	)
+}
+
+// Team 8: optional per-record latency file for the overhead experiments.
+// If HOLO_SINK_LATENCY_FILE is set, the sink writes one line per record:
+//
+//	recv_unix_ms,latency_us
+//
+// The file is only created when the first record reaches the sink, so the
+// other tasks (which build the same dataflow) never touch it. It is flushed
+// every second, so a killed worker loses at most the last second.
+type latencyFile struct {
+	path string
+	once sync.Once
+	mu   sync.Mutex
+	w    *bufio.Writer
+}
+
+func newLatencyFile(path string) *latencyFile {
+	return &latencyFile{path: path}
+}
+
+func (f *latencyFile) add(recvNs int64, latencyNs int64) {
+	if f.path == "" {
+		return
+	}
+	f.once.Do(f.open)
+	f.mu.Lock()
+	fmt.Fprintf(f.w, "%d,%d\n", recvNs/1e6, latencyNs/1e3)
+	f.mu.Unlock()
+}
+
+func (f *latencyFile) open() {
+	file, err := os.Create(f.path)
+	if err != nil {
+		log.Fatalf("[SINK] cannot create %s: %v\n", f.path, err)
+	}
+	f.w = bufio.NewWriterSize(file, 1<<20)
+	fmt.Fprintln(f.w, "recv_unix_ms,latency_us")
+	log.Printf("[SINK] writing per-record latencies to %s\n", f.path)
+	go func() {
+		for range time.Tick(time.Second) {
+			f.mu.Lock()
+			f.w.Flush()
+			f.mu.Unlock()
+		}
+	}()
 }

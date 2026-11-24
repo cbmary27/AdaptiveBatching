@@ -136,6 +136,9 @@ func (w *Worker) HandleTaskAssignment(
 	// Initialize the assigned task
 	w.AssignedTask.Setup(para)
 
+	// Team 8: optional batch size schedule (worker/batchSchedule.go)
+	w.startBatchSchedule()
+
 	// [stop-and-restart] During stop-and-restart state migration, we could have
 	// fetched the in-memory task metadata (stored in worker memory) from the
 	// remote worker. During task initialization, we should load the fetched
