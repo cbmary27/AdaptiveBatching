@@ -15,6 +15,10 @@ import (
 	"github.com/CS-551/HoloStream/metric"
 )
 
+// Team 8: Added tests for the collector flush path
+// A fake sink replaces the network sender so every flushed batch can be inspected
+// and each record carries an id plus a checksum derived from the id to detect loss
+// duplication and corruption.
 /******************************************************************************
 	Test harness
 
@@ -30,6 +34,8 @@ import (
 
 type testTuple = *tuple.Tuple2[int, int]
 
+// Team 8: Deterministic value derived from the record id
+// The receiver recomputes it to detect corrupted records
 func checksum(id int) int { return id*7919 + 13 }
 
 func makeRecord(id int) testTuple { return tuple.NewTuple2(id, checksum(id)) }
@@ -41,7 +47,8 @@ type receivedBatch struct {
 	numRecords uint64
 }
 
-// Fake receiver: collects every batch pushed to the downstreams
+// Team 8: Fake sink. Reads the downstream output queue directly (no network thread) 
+// and stores every received batch in memory for verification
 type fakeSink struct {
 	mu      sync.Mutex
 	batches []receivedBatch
@@ -180,6 +187,7 @@ func newTestRoundRobin(
 	return c, sink
 }
 
+// Team 8: Checks that every record arrived exactly once and unchanged
 // The core check: every id in [0, sent) arrived exactly once and unchanged,
 // batch headers match their contents, and each downstream saw ids in order.
 func verifyExactlyOnce(t *testing.T, sink *fakeSink, sent int) {

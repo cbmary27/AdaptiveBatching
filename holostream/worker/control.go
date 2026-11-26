@@ -136,6 +136,30 @@ func (w *Worker) HandleTaskAssignment(
 	// Initialize the assigned task
 	w.AssignedTask.Setup(para)
 
+	ctx, cancel := context.WithCancel(context.Background())
+
+	timeoutController := controller.NewTimeoutController(
+		w.AssignedTask.GetCollector(),
+		300*time.Millisecond, // Initial timeout
+	)
+
+	metrics := make(chan float64)
+
+	go timeoutController.Run(ctx, metrics)
+
+	// Temporary dummy metrics for testing
+	go func() {
+		metrics <- 30.0
+		time.Sleep(2 * time.Second)
+
+		metrics <- 70.0
+		time.Sleep(2 * time.Second)
+
+		metrics <- 40.0
+	}()
+
+	// Store cancel and call it when the worker shuts down.
+	_ = cancel
 	// [stop-and-restart] During stop-and-restart state migration, we could have
 	// fetched the in-memory task metadata (stored in worker memory) from the
 	// remote worker. During task initialization, we should load the fetched

@@ -86,6 +86,8 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
+		// Team 8: Timeout routine now uses flushExpiredPendingBatches
+		// which flushes only the overdue batches
 		go c.monitorTimerTimeout(c.flushExpiredPendingBatches)
 	}
 
@@ -268,8 +270,10 @@ func (c *KeybyCollector[T, K]) flushAllPendingBatches() {
 	}
 }
 
-// Flush every pending batch whose timeout deadline has passed; batches that
-// are not yet due are left untouched. Returns the time left until the earliest
+// Team 8: Added flushExpiredPendingBatches
+// Checks the pending batch of each downstream channel separately
+// Only overdue batches are flushed, batches that just started collecting are left alone.
+// Returns the time left until the earliest
 // remaining deadline and whether any non-empty batch is still pending.
 // This is always executed in a synchronized manner
 func (c *KeybyCollector[T, K]) flushExpiredPendingBatches(

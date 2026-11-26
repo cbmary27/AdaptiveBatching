@@ -67,6 +67,9 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
+
+		// Team 8: Timeout routine now uses flushExpiredPendingBatch
+		// which flushes only when the pending batch is overdue
 		go c.monitorTimerTimeout(c.flushExpiredPendingBatch)
 	}
 
@@ -252,9 +255,12 @@ func (c *RoundRobinCollector[T]) flushPendingBatch() {
 	}
 }
 
-// Flush the pending batch only if its timeout deadline has passed. Returns the
-// time left until the deadline and whether a non-empty batch is still pending.
+// Team 8: Added flushExpiredPendingBatch
+// Flushes the pending batch only if its timeout has passed
+// and returns the time until the next deadline
+// and whether a non-empty batch is still pending.
 // This is always executed in a synchronized manner
+
 func (c *RoundRobinCollector[T]) flushExpiredPendingBatch(
 	now time.Time,
 ) (time.Duration, bool) {

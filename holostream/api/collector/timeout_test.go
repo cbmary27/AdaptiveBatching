@@ -5,6 +5,7 @@ import (
 	"time"
 )
 
+// Team 8: Added unit tests for remainingTimeout and validatePendingBatchTimeout
 func TestRemainingTimeout(t *testing.T) {
 
 	first := time.Unix(1000, 0)

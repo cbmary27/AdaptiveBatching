@@ -22,10 +22,10 @@ type Batch[T tuple.Tuple] struct {
 	// Slice of data records
 	Records []T
 
-	// Time when the first record was added to this (output) batch. Set by
-	// AddRecord() and used by the collector to compute the batch's timeout
-	// deadline (FirstRecordTime + pending batch timeout). Zero while the batch
-	// is empty. Batches are never reused, so this never needs resetting.
+	// Team 8: Added FirstRecordTime. Records when the first record enters the output batch
+	// so the timeout can be measured per batch instead of flushing every batch at once.
+	// Set by AddRecord() and used by the collector to compute the batch's timeout
+	// Zero while the batch is empty.
 	FirstRecordTime time.Time
 
 	// Time when the batch is pushed to output queue
@@ -79,8 +79,8 @@ func (b *Batch[T]) ExpandBatchCapacity(num uint64) {
 	b.Capacity += num
 }
 
-// Append a record into the current batch - this is for output Emit()
-// Check configured batch size before calling this function
+// Team 8: FirstRecordTime is set when the first record is added to an empty batch 
+// This starts the timeout clock for the batch
 func (b *Batch[T]) AddRecord(record T, recordSize int) {
 
 	// The first record starts the batch's timeout clock
