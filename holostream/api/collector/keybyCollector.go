@@ -85,7 +85,7 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
-		go c.monitorTimerTimeout(c.flushAllPendingBatches)
+		go c.monitorTimerTimeout(func() { c.flushAllPendingBatches(flushTimer) })
 	}
 
 	// Start the watermark generator routine if it's enabled
@@ -127,7 +127,9 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 		// Flush the current batch first - push the batch into the output
 		// buffer
 		if targetBatch.TotalNumRecords > 0 {
-			
+
+			c.recordFlush(flushFull, targetBatch.TotalNumBytes)
+
 			// Flush current batch, push the batch into the output buffer
 			downstream.PushToBuffer(targetBatch)
 
@@ -163,7 +165,7 @@ func (c *KeybyCollector[T, K]) PauseEmit() {
 	c.Paused = true
 
 	// Flush all pending batches
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushOther)
 
 	// Broadcast the drainingBarrier to all downstreams
 	c.broadcastDrainBarrier()
@@ -191,7 +193,7 @@ func (c *KeybyCollector[T, K]) UpdateRouting(
 	}
 
 	// Flush the pending batches first to be safe
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushOther)
 
 	// Connect to new downstreams
 	c.connectToNewDownstreamsHelper(downstreamsToAdd)
@@ -222,7 +224,7 @@ func (c *KeybyCollector[T, K]) Terminate() {
 	defer c.Unlock()
 
 	// Flush all pending batches
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushOther)
 
 	// Push termination signal to all downstream buffers
 	c.terminate()
@@ -243,7 +245,7 @@ func (c *KeybyCollector[T, K]) BroadcastWatermark(
 	}
 
 	// Flush all pending batches
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushWatermark)
 
 	// Broadcast the watermark to all downstreams
 	c.broadcastWatermarkHelper(wm)
@@ -259,12 +261,14 @@ func (c *KeybyCollector[T, K]) BroadcastWatermark(
 
 // Flush all pending batches if any of them is not empty
 // This is always executed in a synchronized manner
-func (c *KeybyCollector[T, K]) flushAllPendingBatches() {
+func (c *KeybyCollector[T, K]) flushAllPendingBatches(reason flushReason) {
 
 	for workerId, batch := range c.CurBatches {
 
 		// Flush the batch if it's not empty
 		if batch.TotalNumRecords > 0 {
+
+			c.recordFlush(reason, batch.TotalNumBytes)
 
 			// Flush the batch
 			c.Downstreams[workerId].PushToBuffer(batch)
