@@ -93,6 +93,15 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 	if c.WatermarkGenerator != nil {
 		go c.startWatermarkGenerator(c.BroadcastWatermark)
 	}
+
+	// Team 8: batch size controller (off unless HOLO_CONTROLLER is set).
+	// One pending batch per downstream; read under the lock because
+	// UpdateRouting replaces CurBatches
+	c.startThresholdController(func() int {
+		c.Lock()
+		defer c.Unlock()
+		return len(c.CurBatches)
+	})
 }
 
 // Implement Collector interface - consume the resulting record

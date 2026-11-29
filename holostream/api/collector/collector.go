@@ -176,9 +176,9 @@ func (c *CollectorBase[T]) SetupCollectorBase(
 
 	c.Config = config
 	c.batchSize.Store(config.BatchSize) // Start at config value
-	c.startFillLog()
 	c.Downstreams = downstreams
 	c.MetricCollector = metricCollector
+	c.startFillLog()
 
 	// Start output network routines
 	c.startOutputNetworkRoutines()

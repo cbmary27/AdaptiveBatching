@@ -8,6 +8,8 @@ import (
 	"os"
 	"sync/atomic"
 	"time"
+
+	"github.com/CS-551/HoloStream/internal/buffer"
 )
 
 type flushReason int
@@ -36,7 +38,8 @@ func (c *CollectorBase[T]) recordFlush(reason flushReason, numBytes uint64) {
 
 // Team 8: the totals at one moment, as plain numbers
 type fillSnapshot struct {
-	batches, bytes, capacity [numFlushReasons]int64
+	batches, bytes, capacity    [numFlushReasons]int64
+	bpNs, queueNs, queueBatches int64 // from the MetricCollector
 }
 
 func (c *CollectorBase[T]) takeFillSnapshot() fillSnapshot {
@@ -46,7 +49,56 @@ func (c *CollectorBase[T]) takeFillSnapshot() fillSnapshot {
 		s.bytes[r] = c.fill.bytes[r].Load()
 		s.capacity[r] = c.fill.capacity[r].Load()
 	}
+	if c.MetricCollector != nil {
+		s.bpNs, s.queueNs, s.queueBatches = c.MetricCollector.ControllerTotals()
+	}
 	return s
+}
+
+// Team 8: how often the output buffers are sampled for occupancy
+const occSampleEvery = 10 * time.Millisecond
+
+// Team 8: the output buffers of all channels, copied under the lock because
+// re-config changes c.Downstreams. The buffer pointers (not the Downstreams)
+// are copied, so a channel removed meanwhile is still safe to read
+func (c *CollectorBase[T]) outputBuffers() []*buffer.RingBuffer[T] {
+	c.Lock()
+	defer c.Unlock()
+	bufs := make([]*buffer.RingBuffer[T], 0, len(c.Downstreams))
+	for _, ds := range c.Downstreams {
+		bufs = append(bufs, ds.OutputBuffer)
+	}
+	return bufs
+}
+
+// Team 8: waits for d while sampling how full each output buffer is.
+// Returns the average over all channels and the fullest channel (highest
+// average over d, not a single peak), as a share of BufferSize (0..1)
+func (c *CollectorBase[T]) sleepAndSampleOccupancy(d time.Duration) (avg, fullest float64) {
+	bufs := c.outputBuffers()
+	if len(bufs) == 0 || c.Config.BufferSize <= 0 {
+		time.Sleep(d)
+		return 0, 0
+	}
+	sums := make([]int64, len(bufs))
+	samples := 0
+	for end := time.Now().Add(d); time.Now().Before(end); {
+		time.Sleep(occSampleEvery)
+		for i, b := range bufs {
+			sums[i] += b.CurCount()
+		}
+		samples++
+	}
+	if samples == 0 {
+		return 0, 0
+	}
+	var total int64
+	for _, s := range sums {
+		total += s
+		fullest = max(fullest, float64(s))
+	}
+	slots := float64(samples) * float64(c.Config.BufferSize)
+	return float64(total) / slots / float64(len(bufs)), fullest / slots
 }
 
 func (c *CollectorBase[T]) startFillLog() {
@@ -57,30 +109,29 @@ func (c *CollectorBase[T]) startFillLog() {
 		prev := c.takeFillSnapshot()
 		for !c.fill.stopped.Load() {
 			//sleeps for one second
-			time.Sleep(time.Second)
+			occAvg, occMax := c.sleepAndSampleOccupancy(time.Second) // Team 8: was time.Sleep(time.Second)
 			//then takes a snapshot of the current fill stats
 			cur := c.takeFillSnapshot()
 
 			// What happened in the last second: now minus a second ago
-			var d fillSnapshot
-			for r := 0; r < int(numFlushReasons); r++ {
-				d.batches[r] = cur.batches[r] - prev.batches[r]
-				d.bytes[r] = cur.bytes[r] - prev.bytes[r]
-				d.capacity[r] = cur.capacity[r] - prev.capacity[r]
-			}
+			d := diffSnapshots(cur, prev)
 			prev = cur
 
 			if sum(d.batches) == 0 {
 				continue // nothing sent this second
 			}
-			log.Printf("[FILL] %s: size %d, batches full %d timer %d wm %d other %d, fill %.2f (full+timer), %.2f (all), %.1f KB/s",
+			log.Printf("[FILL] %s: size %d, batches full %d timer %d wm %d other %d, fill %.2f (full+timer), %.2f (all), %.1f KB/s, bp %.1f%%, queue %.2f ms, occ %.0f%% (max %.0f%%)",
 				c.OperatorName, c.batchSize.Load(),
 				d.batches[flushFull], d.batches[flushTimer],
 				d.batches[flushWatermark], d.batches[flushOther],
 				ratio(d.bytes[flushFull]+d.bytes[flushTimer],
 					d.capacity[flushFull]+d.capacity[flushTimer]),
 				ratio(sum(d.bytes), sum(d.capacity)),
-				float64(sum(d.bytes))/1024)
+				float64(sum(d.bytes))/1024,
+				100*float64(d.bpNs)/float64(time.Second),
+				ratio(d.queueNs, d.queueBatches)/1e6,
+				100*occAvg, 100*occMax)
+
 		}
 	}()
 }
@@ -99,4 +150,18 @@ func sum(v [numFlushReasons]int64) int64 {
 		s += x
 	}
 	return s
+}
+
+// Team 8: what happened between two snapshots (cur minus prev)
+func diffSnapshots(cur, prev fillSnapshot) fillSnapshot {
+	var d fillSnapshot
+	for r := 0; r < int(numFlushReasons); r++ {
+		d.batches[r] = cur.batches[r] - prev.batches[r]
+		d.bytes[r] = cur.bytes[r] - prev.bytes[r]
+		d.capacity[r] = cur.capacity[r] - prev.capacity[r]
+	}
+	d.bpNs = cur.bpNs - prev.bpNs
+	d.queueNs = cur.queueNs - prev.queueNs
+	d.queueBatches = cur.queueBatches - prev.queueBatches
+	return d
 }

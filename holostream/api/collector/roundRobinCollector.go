@@ -74,6 +74,8 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 	if c.WatermarkGenerator != nil {
 		go c.startWatermarkGenerator(c.BroadcastWatermark)
 	}
+
+	c.startThresholdController(nil)
 }
 
 // Implement Collector interface - consume the resulting record

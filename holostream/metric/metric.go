@@ -3,6 +3,7 @@ package metric
 import (
 	"context"
 	"log"
+	"sync/atomic"
 	"time"
 
 	"github.com/CS-551/HoloStream/internal/buffer"
@@ -60,6 +61,12 @@ type MetricCollector struct {
 	// Team-8: Per batch buffering information
 	recordsPerBatch *Average
 	bytesPerBatch   *Average
+	// Team 8: running totals for the batch size controller. Unlike the
+	// metrics above, these are never reset, so the controller reads them
+	// once per interval and takes the difference
+	bpTotalNs    atomic.Int64 // time spent blocked on a full output buffer
+	queueTotalNs atomic.Int64 // time batches waited in the output buffer
+	queueBatches atomic.Int64 // number of batches counted in queueTotalNs
 }
 
 func NewMetricCollector(
@@ -231,6 +238,8 @@ func (mc *MetricCollector) UpdateOutputRate(workUnit buffer.WorkUnit) {
 // a batch is consumed from the output buffer in Downstream
 func (mc *MetricCollector) UpdateOutputBufferQueueTime(queueTime int64) {
 	mc.latency.UpdateOutputBufferQueueTime(queueTime)
+	mc.queueTotalNs.Add(queueTime) // Team 8
+	mc.queueBatches.Add(1)         // Team 8
 }
 
 // Record the timestamp when a batch is pulled from the input buffer.
@@ -295,10 +304,16 @@ func (mc *MetricCollector) UpdateIdleTime(dur time.Duration) {
 // available space. This is called upon pushing work unit into the Collector
 func (mc *MetricCollector) UpdateBackpressureTime(dur time.Duration) {
 	mc.backpressureRate.Inc(dur)
+	mc.bpTotalNs.Add(int64(dur)) // Team 8
 }
 
 // Team-8
 func (mc *MetricCollector) UpdateBatchFill(numRecords uint64, numBytes uint64) {
 	mc.recordsPerBatch.Inc(int64(numRecords))
 	mc.bytesPerBatch.Inc(int64(numBytes))
+}
+
+// Team 8: the running totals for the batch size controller (see bpTotalNs)
+func (mc *MetricCollector) ControllerTotals() (bpNs, queueNs, queueBatches int64) {
+	return mc.bpTotalNs.Load(), mc.queueTotalNs.Load(), mc.queueBatches.Load()
 }
