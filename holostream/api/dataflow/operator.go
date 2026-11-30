@@ -95,6 +95,8 @@ type Operator interface {
 	// for keyed stream
 	GetCollector() collector.Collector
 
+	GetMetricCollector() *metric.MetricCollector
+
 	// Add a SubSupplier to the Supplier. This is called at JobGraph
 	// construction time when the operator is created.
 	AddSubSupplier(supplier.SubSupplier)
@@ -242,6 +244,10 @@ func (op *OperatorBase) SetCollector(collector collector.Collector) {
 
 func (op *OperatorBase) GetCollector() collector.Collector {
 	return op.Collector
+}
+
+func (op *OperatorBase) GetMetricCollector() *metric.MetricCollector {
+	return op.MetricCollector
 }
 
 func (op *OperatorBase) AddSubSupplier(subSupplier supplier.SubSupplier) {

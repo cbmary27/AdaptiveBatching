@@ -93,6 +93,11 @@ func (kc *KafkaCollector[OUT]) Emit(t tuple.Tuple) {
 	}
 }
 
+// KafkaCollector does not use pending batch timeouts.
+func (kc *KafkaCollector[OUT]) SetPendingBatchTimeout(d time.Duration) error {
+	return nil
+}
+
 // Routine executor to periodically log the output rate of this Kafka producer
 func (kc *KafkaCollector[OUT]) ReportOutputRate() {
 

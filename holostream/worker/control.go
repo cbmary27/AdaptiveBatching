@@ -3,7 +3,9 @@ package worker
 import (
 	"context"
 	"log"
+	"time"
 
+	"github.com/CS-551/HoloStream/api/controller"
 	pb "github.com/CS-551/HoloStream/internal/grpc"
 	"github.com/CS-551/HoloStream/internal/keyby"
 	"github.com/CS-551/HoloStream/internal/utils"
@@ -126,6 +128,9 @@ func (w *Worker) HandleTaskAssignment(
 		)
 	}
 
+	// Initialize the assigned task
+	w.AssignedTask.Setup(para)
+
 	log.Printf(
 		"Worker %d:%s (WorkerId:DataPlanePort) received task [%s]\n",
 		w.WorkerId,
@@ -133,33 +138,39 @@ func (w *Worker) HandleTaskAssignment(
 		taskAssignment.TaskId,
 	)
 
-	// Initialize the assigned task
-	w.AssignedTask.Setup(para)
+	collector := w.AssignedTask.GetCollector()
 
-	ctx, cancel := context.WithCancel(context.Background())
+	if collector != nil {
+		ctx, cancel := context.WithCancel(context.Background())
 
-	timeoutController := controller.NewTimeoutController(
-		w.AssignedTask.GetCollector(),
-		300*time.Millisecond, // Initial timeout
-	)
+		timeoutController, err := controller.NewTimeoutController(
+			collector,
+			1000,
+			50*time.Millisecond,
+			500*time.Millisecond,
+		)
+		if err != nil {
+			log.Printf("Failed to create timeout controller: %v", err)
+		} else {
+			metrics := make(chan float64)
 
-	metrics := make(chan float64)
+			go timeoutController.Run(ctx, metrics)
 
-	go timeoutController.Run(ctx, metrics)
+			// Temporary dummy metrics for testing
+			go func() {
+				metrics <- 30.0
+				time.Sleep(2 * time.Second)
 
-	// Temporary dummy metrics for testing
-	go func() {
-		metrics <- 30.0
-		time.Sleep(2 * time.Second)
+				metrics <- 70.0
+				time.Sleep(2 * time.Second)
 
-		metrics <- 70.0
-		time.Sleep(2 * time.Second)
+				metrics <- 40.0
+			}()
+			// Store cancel and call it when the worker shuts down.
+			_ = cancel
+		}
+	}
 
-		metrics <- 40.0
-	}()
-
-	// Store cancel and call it when the worker shuts down.
-	_ = cancel
 	// [stop-and-restart] During stop-and-restart state migration, we could have
 	// fetched the in-memory task metadata (stored in worker memory) from the
 	// remote worker. During task initialization, we should load the fetched
@@ -344,4 +355,5 @@ func (w *Worker) WaitRegistrationAck(ackMsg string) {
 		"[info] Worker ID assigned by Coordinator: %d\n",
 		registrationResponse.RegistrationResponseMsg.WorkerId,
 	)
+	close(w.Registered)
 }
