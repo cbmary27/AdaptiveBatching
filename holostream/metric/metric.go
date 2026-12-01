@@ -67,6 +67,8 @@ type MetricCollector struct {
 	bpTotalNs    atomic.Int64 // time spent blocked on a full output buffer
 	queueTotalNs atomic.Int64 // time batches waited in the output buffer
 	queueBatches atomic.Int64 // number of batches counted in queueTotalNs
+	commTotalNs  atomic.Int64 // receiving side: sender dequeue -> received and decoded (incl. TCP buffers)
+	commBatches  atomic.Int64 // batches counted in commTotalNs
 }
 
 func NewMetricCollector(
@@ -269,6 +271,8 @@ func (mc *MetricCollector) UpdateProcessingLatency() {
 // when the batch is deserialized from network and ready for input buffer.
 func (mc *MetricCollector) UpdateCommunicationLatency(duration int64) {
 	mc.latency.UpdateCommunicationTime(duration)
+	mc.commTotalNs.Add(duration) // Team 8
+	mc.commBatches.Add(1)        // Team 8
 }
 
 // Update the input buffer queue time. This method is called when a batch
@@ -316,4 +320,10 @@ func (mc *MetricCollector) UpdateBatchFill(numRecords uint64, numBytes uint64) {
 // Team 8: the running totals for the batch size controller (see bpTotalNs)
 func (mc *MetricCollector) ControllerTotals() (bpNs, queueNs, queueBatches int64) {
 	return mc.bpTotalNs.Load(), mc.queueTotalNs.Load(), mc.queueBatches.Load()
+}
+
+// Team 8: running total of the communication time on the receiving side (sum
+// in ns and number of batches), for the batch size controller
+func (mc *MetricCollector) CommTotals() (commNs, commBatches int64) {
+	return mc.commTotalNs.Load(), mc.commBatches.Load()
 }

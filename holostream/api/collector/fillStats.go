@@ -4,6 +4,7 @@
 package collector
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"sync/atomic"
@@ -40,6 +41,7 @@ func (c *CollectorBase[T]) recordFlush(reason flushReason, numBytes uint64) {
 type fillSnapshot struct {
 	batches, bytes, capacity    [numFlushReasons]int64
 	bpNs, queueNs, queueBatches int64 // from the MetricCollector
+	commNs, commBatches         int64 // Team 8: communication time (receiving side)
 }
 
 func (c *CollectorBase[T]) takeFillSnapshot() fillSnapshot {
@@ -51,6 +53,7 @@ func (c *CollectorBase[T]) takeFillSnapshot() fillSnapshot {
 	}
 	if c.MetricCollector != nil {
 		s.bpNs, s.queueNs, s.queueBatches = c.MetricCollector.ControllerTotals()
+		s.commNs, s.commBatches = c.MetricCollector.CommTotals() // Team 8
 	}
 	return s
 }
@@ -120,7 +123,7 @@ func (c *CollectorBase[T]) startFillLog() {
 			if sum(d.batches) == 0 {
 				continue // nothing sent this second
 			}
-			log.Printf("[FILL] %s: size %d, batches full %d timer %d wm %d other %d, fill %.2f (full+timer), %.2f (all), %.1f KB/s, bp %.1f%%, queue %.2f ms, occ %.0f%% (max %.0f%%)",
+			log.Printf("[FILL] %s: size %d, batches full %d timer %d wm %d other %d, fill %.2f (full+timer), %.2f (all), %.1f KB/s, bp %.1f%%, queue %.2f ms, occ %.0f%% (max %.0f%%)%s",
 				c.OperatorName, c.batchSize.Load(),
 				d.batches[flushFull], d.batches[flushTimer],
 				d.batches[flushWatermark], d.batches[flushOther],
@@ -130,7 +133,8 @@ func (c *CollectorBase[T]) startFillLog() {
 				float64(sum(d.bytes))/1024,
 				100*float64(d.bpNs)/float64(time.Second),
 				ratio(d.queueNs, d.queueBatches)/1e6,
-				100*occAvg, 100*occMax)
+				100*occAvg, 100*occMax,
+				commText(d)) // Team 8: communication time, if it receives
 
 		}
 	}()
@@ -163,5 +167,25 @@ func diffSnapshots(cur, prev fillSnapshot) fillSnapshot {
 	d.bpNs = cur.bpNs - prev.bpNs
 	d.queueNs = cur.queueNs - prev.queueNs
 	d.queueBatches = cur.queueBatches - prev.queueBatches
+	d.commNs = cur.commNs - prev.commNs // Team 8
+	d.commBatches = cur.commBatches - prev.commBatches
 	return d
+}
+
+// Team 8: average communication time per received batch in ms, and whether
+// this operator received anything (a source never does)
+func commMs(d fillSnapshot) (ms float64, known bool) {
+	if d.commBatches == 0 {
+		return 0, false
+	}
+	return ratio(d.commNs, d.commBatches) / 1e6, true
+}
+
+// Team 8: ", comm 1.20 ms" for the [FILL] log, "" if nothing was received
+func commText(d fillSnapshot) string {
+	ms, known := commMs(d)
+	if !known {
+		return ""
+	}
+	return fmt.Sprintf(", comm %.2f ms", ms)
 }

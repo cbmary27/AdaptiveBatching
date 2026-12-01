@@ -7,6 +7,7 @@ package collector
 
 import (
 	"log"
+	"math"
 	"os"
 	"time"
 )
@@ -18,25 +19,31 @@ const (
 	ctrlConfirmations = 2   // same decision this many intervals in a row
 	ctrlAlpha         = 0.5 // EWMA weight of the newest interval
 
-	// Layer 1: fill thresholds
-	ctrlHighFill      = 0.9
-	ctrlLowFill       = 0.5
-	ctrlMinTimerShare = 0.5 // decrease only if most batches were timer flushes
+	// Layer 1: fill threshold
+	ctrlHighFill = 0.9
 
 	// Layer 2: confirmation thresholds
 	ctrlBpHigh = 0.05 // blocked 5% of the interval
 	ctrlBpLow  = 0.01
 
-	ctrlOccHigh = 0.3
-	ctrlOccLow  = 0.1
-
 	// Steps
-	ctrlGrow           = 1.5
-	ctrlGrowFast       = 2.0 // when there is backpressure
-	ctrlTargetFillTime = 50 * time.Millisecond
+	ctrlGrowFast       = 2.0                   // when there is backpressure
+	ctrlTargetFillTime = 50 * time.Millisecond // longest a batch should take to fill (a latency cap)
+	ctrlShrinkRatio    = 2.0                   // Team 8: decrease when a batch takes >= 2x the target to fill
 
 	ctrlMinGain    = 1.10 // the next increase needs >= 10% more bytes/s than before the last one
 	ctrlRetryAfter = 15   // intervals to wait before growing again after an increase that did not help
+
+	// heavy backpressure
+	ctrlBpHeavy   = 0.5 // heavy backpressure: blocked half the interval
+	ctrlGrowHeavy = 4.0 // step under heavy backpressure
+
+	// communication time (receiving side) as a pressure signal: this
+	// operator falls behind reading its input, so data waits in the TCP
+	// buffers in front of it. Shows up seconds before the sender's bp
+	ctrlCommK     = 8.0 // high = calm level + 8x its normal variation ...
+	ctrlCommPolls = 4.0 // ... and at least 4 input polling intervals above it
+	ctrlCommLearn = 2.0 // calm level and variation only learn from intervals within 2x the variation
 )
 
 type ctrlAction int
@@ -64,10 +71,6 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 	if os.Getenv("HOLO_CONTROLLER") == "" {
 		return
 	}
-	if os.Getenv("HOLO_CONTROLLER") == "rate" { // Team 8: the rate-based version
-		c.startRateController(numPending)
-		return
-	}
 	log.Printf("[CTRL] %s: threshold controller on", c.OperatorName)
 
 	go func() {
@@ -88,8 +91,13 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 		var tputBefore float64
 		blockInc := 0
 
+		// Team 8: calm level of the communication time (ms), smoothed
+		var commBase float64
+		var commDev float64 // Team 8: its normal variation (smoothed |comm - calm|, ms)
+		commBaseValid := false
+
 		for !c.fill.stopped.Load() {
-			_, occ := c.sleepAndSampleOccupancy(ctrlInterval)
+			time.Sleep(ctrlInterval) // Team 8: no occupancy sampling any more
 			cur := c.takeFillSnapshot()
 			d := diffSnapshots(cur, prev)
 			prev = cur
@@ -110,6 +118,31 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 			queueMs := ratio(d.queueNs, d.queueBatches) / 1e6
 			tput := float64(sum(d.bytes)) / ctrlInterval.Seconds() // bytes/s sent
 
+			// is the communication time far above its calm level?
+			// (sources receive nothing, so it is never known for them). The
+			// calm level only learns from calm intervals
+			comm, commKnown := commMs(d)
+
+			// Team 8: the threshold comes from this pipeline's own numbers:
+			// how much comm normally varies, and at least a few polling
+			// intervals of the input (noise smaller than that is always there)
+			pollMs := float64(c.Config.BufferSleepInterval) / 1e6
+			commLimit := commBase + max(ctrlCommK*commDev, ctrlCommPolls*pollMs)
+			commHigh := commKnown && commBaseValid && comm > commLimit
+
+			// Team 8: learn only from values close to the calm level (within
+			// 2x the normal variation, or one polling interval), so a building
+			// backlog cannot pull the calm level up step by step
+			near := commBase + max(ctrlCommLearn*commDev, pollMs)
+			if commKnown && bp < ctrlBpLow && (!commBaseValid || comm <= near) {
+				if commBaseValid {
+					commDev = ctrlAlpha*math.Abs(comm-commBase) + (1-ctrlAlpha)*commDev
+					commBase = ctrlAlpha*comm + (1-ctrlAlpha)*commBase
+				} else {
+					commBase, commBaseValid = comm, true
+				}
+			}
+
 			// Smoothed values
 			if fillValid {
 				fillAvg = ctrlAlpha*fill + (1-ctrlAlpha)*fillAvg
@@ -125,7 +158,9 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 
 			// No more pressure: the last increase worked, or the situation
 			// changed. Nothing left to check, and growing is allowed again
-			if bp < ctrlBpLow {
+			// (Team 8: comm counts as pressure too, so a comm-triggered
+			// increase keeps being checked while comm stays high)
+			if bp < ctrlBpLow && !commHigh {
 				tputBefore, blockInc = 0, 0
 			}
 			if blockInc > 0 {
@@ -139,18 +174,33 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 				continue
 			}
 
-			// Layer 1 (fill) + layer 2 (confirm)
-			//main decision logic
-			//if the fill is too high, increase
-			//if too low, decrease, otherwise hold
-			//Then check if the decision is confirmed by backpressure and queue time
+			// the size that fills in the target fill time at the
+			// current rate (bytes/s one pending batch receives x target)
+			size := c.batchSize.Load()
+			minSize, maxSize := c.batchSizeBounds()
+			pending := 1
+			if numPending != nil {
+				if p := numPending(); p > 0 {
+					pending = p
+				}
+			}
+			rate := tput / float64(pending)
+			target := min(max(int64(rate*ctrlTargetFillTime.Seconds()), minSize), maxSize)
+			fillMs := 0.0 // how long a batch takes to fill at this rate, for the log
+			if rate > 0 {
+				fillMs = float64(size) / rate * 1e3
+			}
 
+			// Main decision:
+			// increase if batches leave full and backpressure or occupancy confirms it,
+			// decrease (Team 8) if a batch takes >= 2x the target fill time to fill
+			// and nothing is under pressure, otherwise hold
 			action := ctrlHold
 			switch {
-			case blockInc == 0 && fillAvg > ctrlHighFill && (bp > ctrlBpHigh || occ > ctrlOccHigh):
+			case blockInc == 0 && fillAvg > ctrlHighFill && (bp > ctrlBpHigh || commHigh):
 				action = ctrlIncrease
-			case fillAvg < ctrlLowFill && timerShare > ctrlMinTimerShare &&
-				bp < ctrlBpLow && occ < ctrlOccLow:
+			case float64(size) >= ctrlShrinkRatio*float64(target) &&
+				bp < ctrlBpLow && !commHigh:
 				action = ctrlDecrease
 			}
 
@@ -164,13 +214,16 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 			} else {
 				last, streak = action, 1
 			}
-			if streak < ctrlConfirmations {
+			needed := ctrlConfirmations
+			if action == ctrlIncrease && bp > ctrlBpHeavy {
+				needed = 1 // Team 8: heavy backpressure is already confirmed
+			}
+			if streak < needed {
 				continue
 			}
 			last, streak = ctrlHold, 0
 
 			// Step
-			size := c.batchSize.Load()
 			var next int64
 			if action == ctrlIncrease {
 				// Did the last increase help? If the bytes/s did not go up
@@ -181,26 +234,16 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 					tputBefore, blockInc = 0, ctrlRetryAfter
 					continue
 				}
-				factor := ctrlGrow
-				if bp > ctrlBpHigh {
-					factor = ctrlGrowFast
+				factor := ctrlGrowFast // Team 8: 2x for bp or comm (the 1.5x occupancy step is gone)
+				if bp > ctrlBpHeavy {
+					factor = ctrlGrowHeavy // Team 8: 4x, one big step instead of several overloads
 				}
 				next = int64(float64(size) * factor)
 			} else {
-				pending := 1
-				if numPending != nil {
-					if p := numPending(); p > 0 {
-						pending = p
-					}
-				}
-				// bytes/s one pending batch receives x target fill time
-				rate := float64(sum(d.bytes)) / ctrlInterval.Seconds() / float64(pending)
-				next = int64(rate * ctrlTargetFillTime.Seconds())
-				next = min(next, size) // a decrease never grows the size
+				next = min(target, size) // straight to the target; a decrease never grows the size
 			}
 
 			// Clamp to the allowed range and apply
-			minSize, maxSize := c.batchSizeBounds()
 			next = min(max(next, minSize), maxSize)
 			if next == size {
 				continue
@@ -209,9 +252,21 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 				log.Printf("[CTRL] %s: %v", c.OperatorName, err)
 				continue
 			}
-			log.Printf("[CTRL] %s: %d -> %d (%s: fill %.2f, timer %.0f%%, bp %.1f%%, queue %.2f ms, occ %.0f%%, %.1f KB/s)",
-				c.OperatorName, size, next, action,
-				fillAvg, 100*timerShare, 100*bp, queueMs, 100*occ, tputAvg/1024)
+			// which rule fired, and the communication time
+			reason := "fill time"
+			if action == ctrlIncrease {
+				switch {
+				case bp > ctrlBpHeavy:
+					reason = "heavy bp"
+				case bp > ctrlBpHigh:
+					reason = "bp"
+				default:
+					reason = "comm"
+				}
+			}
+			log.Printf("[CTRL] %s: %d -> %d (%s by %s: fill %.2f, fill time %.1f ms, timer %.0f%%, bp %.1f%%, queue %.2f ms%s (calm %.2f ms, limit %.2f ms), %.1f KB/s)",
+				c.OperatorName, size, next, action, reason,
+				fillAvg, fillMs, 100*timerShare, 100*bp, queueMs, commText(d), commBase, commLimit, tputAvg/1024)
 
 			if action == ctrlIncrease {
 				tputBefore = tputAvg // check this increase next time
