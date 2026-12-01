@@ -3,7 +3,6 @@ package worker
 import (
 	"context"
 	"log"
-	"time"
 
 	"github.com/CS-551/HoloStream/api/controller"
 	pb "github.com/CS-551/HoloStream/internal/grpc"
@@ -138,39 +137,32 @@ func (w *Worker) HandleTaskAssignment(
 		taskAssignment.TaskId,
 	)
 
-	collector := w.AssignedTask.GetCollector()
+	if w.Config.EnableAdaptiveTimeoutController && !w.AssignedTask.IsSource() {
+		collector := w.AssignedTask.GetCollector()
+		metricCollector := w.AssignedTask.GetMetricCollector()
 
-	if collector != nil {
-		ctx, cancel := context.WithCancel(context.Background())
+		if collector != nil && metricCollector != nil {
+			ctx, cancel := context.WithCancel(context.Background())
 
-		timeoutController, err := controller.NewTimeoutController(
-			collector,
-			1000,
-			50*time.Millisecond,
-			500*time.Millisecond,
-		)
-		if err != nil {
-			log.Printf("Failed to create timeout controller: %v", err)
-		} else {
-			metrics := make(chan float64)
+			timeoutController, err := controller.NewTimeoutController(
+				collector,
+				1000,
+				w.Config.MinPendingBatchTimeout,
+				w.Config.MaxPendingBatchTimeout,
+			)
+			if err != nil {
+				cancel()
+				log.Printf("Failed to create timeout controller: %v", err)
+			} else {
+				go timeoutController.Run(ctx, metricCollector.InputRateUpdates())
 
-			go timeoutController.Run(ctx, metrics)
-
-			// Temporary dummy metrics for testing
-			go func() {
-				metrics <- 30.0
-				time.Sleep(2 * time.Second)
-
-				metrics <- 70.0
-				time.Sleep(2 * time.Second)
-
-				metrics <- 40.0
-			}()
-			// Store cancel and call it when the worker shuts down.
-			_ = cancel
+				go func() {
+					<-metricCollector.Done()
+					cancel()
+				}()
+			}
 		}
 	}
-
 	// [stop-and-restart] During stop-and-restart state migration, we could have
 	// fetched the in-memory task metadata (stored in worker memory) from the
 	// remote worker. During task initialization, we should load the fetched
