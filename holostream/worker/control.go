@@ -146,7 +146,7 @@ func (w *Worker) HandleTaskAssignment(
 
 			timeoutController, err := controller.NewTimeoutController(
 				collector,
-				1000,
+				100,
 				w.Config.MinPendingBatchTimeout,
 				w.Config.MaxPendingBatchTimeout,
 			)
