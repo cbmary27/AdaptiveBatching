@@ -47,8 +47,10 @@ else
 fi
 
 cleanup() {
-    pkill -f '[.]\/bin\/worker' 2>/dev/null || true
+    # coordinator first: if the workers go first, it logs their broken
+    # metric streams as "Error receiving message: ... context canceled"
     pkill -f '[.]\/bin\/coordinator' 2>/dev/null || true
+    pkill -f '[.]\/bin\/worker' 2>/dev/null || true
     pkill -f '[.]\/bin\/taxiProducer' 2>/dev/null || true
 }
 trap cleanup EXIT

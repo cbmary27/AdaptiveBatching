@@ -144,11 +144,13 @@ export HOLO_STATS_PARALLELISM="$STATSPAR"
 HOLO_ENV=$(env | grep '^HOLO_' | sort | tr '\n' ' ')
 
 cleanup() {
+    # coordinator first: if the workers go first, it logs their broken
+    # metric streams as "Error receiving message: ... context canceled"
+    pkill -x coordinator 2>/dev/null || true
     for n in "${NODE_LIST[@]}"; do
         ssh "${SSH_OPTS[@]}" -n "$n" "pkill -x worker" 2>/dev/null || true
     done
     pkill -x worker 2>/dev/null || true
-    pkill -x coordinator 2>/dev/null || true
     pkill -x taxiProducer 2>/dev/null || true
 }
 trap cleanup EXIT
