@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+# Team 8: run the taxi benchmark (batchExperiments/taxiPipeline) on several
+# CloudLab nodes. Run it on node0, where Kafka runs.
+#
+#   NODES="node1 node2 node3 node4" PHASES="20000:60s,80000:30s" ./scripts/batching/run_taxi_mn.sh
+#
+# With the batch size controller:
+#   NODES="..." HOLO_CONTROLLER=1 HOLO_FILL_LOG=1 PHASES="..." ./scripts/batching/run_taxi_mn.sh
+#
+# Placement: kafkaSource and sink on this node (Kafka is at localhost:9092,
+# and the sink uses the same clock as the producer), the other operators
+# round robin over NODES (parallelism 1: parse, clean, enrich, routeStats on
+# one node each, so every hop crosses the network).
+#
+# Parallelism per operator (default 1 each): PARSEPAR CLEANPAR ENRICHPAR STATSPAR
+#
+# Each node gets a run folder ~/mn_taxi/<label>_<time>/ with the binaries, a
+# generated config.yaml (a copy of ./config.yaml with the coordinator address
+# and the custom placement set) and the placement file. ./config.yaml itself
+# is not changed. The logs of all nodes end up in logs/<label>_<time>/
+
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+REPO=$(pwd)
+
+PHASES=${PHASES:-"10000:60s"}
+LABEL=${LABEL:-taxi_mn}
+NODES=${NODES:-}
+[[ -n "$NODES" ]] || {
+    echo "Set NODES, e.g. NODES=\"node1 node2 node3 node4\""
+    exit 1
+}
+
+PARSEPAR=${PARSEPAR:-1}
+CLEANPAR=${CLEANPAR:-1}
+ENRICHPAR=${ENRICHPAR:-1}
+STATSPAR=${STATSPAR:-1}
+
+STAMP=$(date +%Y%m%d_%H%M%S)
+TOPIC="${TOPIC:-taxi-$STAMP}"
+OUT="$REPO/logs/${LABEL}_$STAMP"
+RUN="mn_taxi/${LABEL}_$STAMP" # relative to the home folder on every node
+
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10)
+
+mkdir -p "$OUT" ./bin
+
+nc -z localhost 9092 || {
+    echo "Kafka is not running on localhost:9092"
+    exit 1
+}
+
+# This node's address on the experiment network (the coordinator's address)
+COORD_IP=${COORD_IP:-$(getent hosts node0 | awk '{print $1; exit}')}
+[[ -n "$COORD_IP" ]] || {
+    echo "Cannot resolve node0; set COORD_IP"
+    exit 1
+}
+
+# Resolve the nodes and check ssh before starting anything
+declare -A NODE_IP
+NODE_LIST=($NODES)
+for n in "${NODE_LIST[@]}"; do
+    ip=$(getent hosts "$n" | awk '{print $1; exit}')
+    [[ -n "$ip" ]] || {
+        echo "Cannot resolve $n"
+        exit 1
+    }
+    ssh "${SSH_OPTS[@]}" "$n" true || {
+        echo "ssh to $n failed (host key? agent forwarding: ssh -A to node0)"
+        exit 1
+    }
+    NODE_IP[$n]=$ip
+done
+
+# Placement: one task per worker. kafkaSource and sink here, the rest round robin
+TASKS=() # "operator ip"
+TASKS+=("kafkaSource $COORD_IP")
+next=0
+add_tasks() { # operator count
+    local i
+    for ((i = 0; i < $2; i++)); do
+        local n=${NODE_LIST[$((next % ${#NODE_LIST[@]}))]}
+        TASKS+=("$1 ${NODE_IP[$n]}")
+        next=$((next + 1))
+    done
+}
+add_tasks parse "$PARSEPAR"
+add_tasks clean "$CLEANPAR"
+add_tasks enrich "$ENRICHPAR"
+add_tasks routeStats "$STATSPAR"
+TASKS+=("sink $COORD_IP")
+
+# Workers per IP
+declare -A WORKERS
+for t in "${TASKS[@]}"; do
+    ip=${t#* }
+    WORKERS[$ip]=$((${WORKERS[$ip]:-0} + 1))
+done
+
+make -B build_worker build_coordinator build_client build_taxi_producer
+
+KAFKA_TOPICS=${KAFKA_TOPICS:-"$HOME/kafka_2.13-3.9.0/bin/kafka-topics.sh"}
+if command -v kafka-topics.sh >/dev/null 2>&1; then
+    KAFKA_TOPICS=kafka-topics.sh
+fi
+if [[ -x "$KAFKA_TOPICS" ]] || command -v "$KAFKA_TOPICS" >/dev/null 2>&1; then
+    "$KAFKA_TOPICS" --bootstrap-server localhost:9092 \
+        --create --if-not-exists --topic "$TOPIC" --partitions 1 \
+        > "$OUT/topic.log" 2>&1
+else
+    echo "WARNING: kafka-topics.sh not found; relying on auto-topic creation"
+fi
+
+# Run folder: binaries, generated config and placement
+LOCAL_RUN="$HOME/$RUN"
+mkdir -p "$LOCAL_RUN/bin"
+cp bin/worker bin/coordinator bin/client bin/taxiProducer "$LOCAL_RUN/bin/"
+for t in "${TASKS[@]}"; do
+    echo "${t% *}: ${t#* }"
+done > "$LOCAL_RUN/placement.txt"
+sed -E \
+    -e "s/^(CoordinatorAddr:[[:space:]]*)[^:]+:/\1$COORD_IP:/" \
+    -e "s/^(CoordinatorMetricCollectorAddr:[[:space:]]*)[^:]+:/\1$COORD_IP:/" \
+    -e 's/^TaskPlacementPolicy:.*/TaskPlacementPolicy: "custom"/' \
+    -e 's|^CustomTaskPlacementFile:.*|CustomTaskPlacementFile: "./placement.txt"|' \
+    config.yaml > "$LOCAL_RUN/config.yaml"
+cp "$LOCAL_RUN/placement.txt" "$LOCAL_RUN/config.yaml" "$OUT/"
+
+for n in "${NODE_LIST[@]}"; do
+    ssh "${SSH_OPTS[@]}" "$n" "mkdir -p ~/$RUN/bin"
+    scp -q "${SSH_OPTS[@]}" bin/worker "$n:$RUN/bin/"
+    scp -q "${SSH_OPTS[@]}" "$LOCAL_RUN/config.yaml" "$LOCAL_RUN/placement.txt" "$n:$RUN/"
+done
+
+# The HOLO_* variables every worker gets
+export HOLO_QUERY=taxi
+export HOLO_KAFKA_TOPIC="$TOPIC"
+export HOLO_PARSE_PARALLELISM="$PARSEPAR"
+export HOLO_CLEAN_PARALLELISM="$CLEANPAR"
+export HOLO_ENRICH_PARALLELISM="$ENRICHPAR"
+export HOLO_STATS_PARALLELISM="$STATSPAR"
+HOLO_ENV=$(env | grep '^HOLO_' | sort | tr '\n' ' ')
+
+cleanup() {
+    for n in "${NODE_LIST[@]}"; do
+        ssh "${SSH_OPTS[@]}" -n "$n" "pkill -x worker" 2>/dev/null || true
+    done
+    pkill -x worker 2>/dev/null || true
+    pkill -x coordinator 2>/dev/null || true
+    pkill -x taxiProducer 2>/dev/null || true
+}
+trap cleanup EXIT
+cleanup
+sleep 1
+
+# Record the settings of this run
+{
+    echo "phases=$PHASES topic=$TOPIC tasks=${#TASKS[@]}"
+    echo "parallelism parse=$PARSEPAR clean=$CLEANPAR enrich=$ENRICHPAR stats=$STATSPAR"
+    echo "coordinator node0=$COORD_IP"
+    for n in "${NODE_LIST[@]}"; do echo "node $n=${NODE_IP[$n]}"; done
+    echo "placement:"
+    sed 's/^/  /' "$LOCAL_RUN/placement.txt"
+    env | grep '^HOLO_' | sort
+    grep -E '^(BatchSize|MinBatchSize|MaxBatchSize|BufferSize|PendingBatchTimeoutInterval|StateBackendType):' config.yaml
+    echo "clock offsets (chronyc tracking, 'System time'):"
+    echo "  node0: $(chronyc tracking 2>/dev/null | grep 'System time' || echo n/a)"
+    for n in "${NODE_LIST[@]}"; do
+        echo "  $n: $(ssh "${SSH_OPTS[@]}" -n "$n" "chronyc tracking 2>/dev/null | grep 'System time'" || echo n/a)"
+    done
+} > "$OUT/settings.txt"
+
+cd "$LOCAL_RUN"
+
+./bin/coordinator > "$OUT/coordinator.log" 2>&1 &
+sleep 2
+
+# Workers here
+for ((i = 0; i < ${WORKERS[$COORD_IP]:-0}; i++)); do
+    ./bin/worker $((8900 + 2 * i)) $((8901 + 2 * i)) > "$OUT/worker_node0_$i.log" 2>&1 &
+done
+
+# Workers on the other nodes (nohup in a subshell, so ssh returns at once)
+for n in "${NODE_LIST[@]}"; do
+    ip=${NODE_IP[$n]}
+    for ((i = 0; i < ${WORKERS[$ip]:-0}; i++)); do
+        ssh "${SSH_OPTS[@]}" -n "$n" \
+            "cd ~/$RUN && (env $HOLO_ENV nohup ./bin/worker $((8900 + 2 * i)) $((8901 + 2 * i)) > worker_${n}_$i.log 2>&1 < /dev/null &)"
+    done
+done
+
+sleep 4
+./bin/client deploy | tee "$OUT/client.log"
+
+./bin/taxiProducer -topic "$TOPIC" -phases "$PHASES" \
+    -file "$REPO/query/taxi/tripData/taxi_trips.csv" > "$OUT/producer.log" 2>&1 &
+PRODUCER_PID=$!
+
+echo "Running phases=$PHASES topic=$TOPIC tasks=${#TASKS[@]} on node0 + $NODES"
+echo "Output directory: $OUT"
+
+wait "$PRODUCER_PID"
+
+echo "Producer done; draining for ${DRAIN_SECS:-20}s ..."
+sleep "${DRAIN_SECS:-20}"
+
+pgrep -x coordinator >/dev/null || echo "NOTE: coordinator not running at end (check logs)"
+for n in "${NODE_LIST[@]}"; do
+    running=$(ssh "${SSH_OPTS[@]}" -n "$n" "pgrep -xc worker" || true)
+    expected=${WORKERS[${NODE_IP[$n]}]:-0}
+    [[ "$running" == "$expected" ]] || echo "NOTE: $n has ${running:-0} of $expected workers running at end"
+done
+
+# Collect the remote worker logs and the metric DB
+for n in "${NODE_LIST[@]}"; do
+    scp -q "${SSH_OPTS[@]}" "$n:$RUN/worker_*.log" "$OUT/" 2>/dev/null || echo "NOTE: no worker logs from $n"
+done
+cp -r data/metricDB "$OUT/" 2>/dev/null || true
+
+grep -il "panic\|fatal" "$OUT"/*.log 2>/dev/null | sed "s|^|CRASH/PANIC found in: |" || true
+
+sed -n 's/.*\[SINK\] //p' "$OUT"/worker_*.log > "$OUT/sink.csv"
+echo "Sink lines: $(wc -l < "$OUT/sink.csv") -> $OUT/sink.csv"
