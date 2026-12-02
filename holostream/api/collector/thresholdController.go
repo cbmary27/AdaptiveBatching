@@ -21,6 +21,10 @@ const (
 
 	// Layer 1: fill threshold
 	ctrlHighFill = 0.9
+	// Team 8: grow only if most batches leave full. When the timer sends
+	// most of them, it sets how many batches leave (one per pending batch
+	// every timeout), so a bigger size cannot cut the number of batches
+	ctrlMaxTimerShare = 0.5
 
 	// Layer 2: confirmation thresholds
 	ctrlBpHigh = 0.05 // blocked 5% of the interval
@@ -32,7 +36,7 @@ const (
 	ctrlShrinkRatio    = 1.5                   // Team 8: decrease when a batch takes >= 1.5x the target to fill
 
 	ctrlMinGain    = 1.10 // the next increase needs >= 10% more bytes/s than before the last one
-	ctrlRetryAfter = 15   // intervals to wait before growing again after an increase that did not help
+	ctrlRetryAfter = 5    // intervals to wait before growing again after an increase that did not help (Team 8: was 15, one noisy check under overload blocked a whole phase)
 
 	// heavy backpressure
 	ctrlBpHeavy   = 0.5 // heavy backpressure: blocked half the interval
@@ -41,6 +45,9 @@ const (
 	// communication time (receiving side) as a pressure signal: this
 	// operator falls behind reading its input, so data waits in the TCP
 	// buffers in front of it. Shows up seconds before the sender's bp
+	// Team 8: the controller now uses the comm of its OUTGOING links, which
+	// the receivers report back (back channel), so the sender, which sets
+	// the batch size of the congested link, gets the early signal
 	ctrlCommK     = 8.0 // high = calm level + 8x its normal variation ...
 	ctrlCommPolls = 4.0 // ... and at least 4 input polling intervals above it
 	ctrlCommLearn = 2.0 // calm level and variation only learn from intervals within 2x the variation
@@ -126,7 +133,9 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 			// is the communication time far above its calm level?
 			// (sources receive nothing, so it is never known for them). The
 			// calm level only learns from calm intervals
-			comm, commKnown := commMs(d)
+			// Team 8: outgoing links via the back channel (a source has it now,
+			// a sink has no outgoing links, so it is never known there)
+			comm, commKnown := downCommMs(d)
 
 			// Team 8: the threshold comes from this pipeline's own numbers:
 			// how much comm normally varies, and at least a few polling
@@ -208,7 +217,10 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 			// and nothing is under pressure, otherwise hold
 			action := ctrlHold
 			switch {
-			case blockInc == 0 && fillAvg > ctrlHighFill && (bp > ctrlBpHigh || commHigh):
+			case blockInc == 0 && fillAvg > ctrlHighFill && timerShare < ctrlMaxTimerShare && // Team 8: timer share
+				// Team 8 TEST: bp commented out as an increase trigger, only down comm
+				// (bp > ctrlBpHigh || commHigh):
+				commHigh:
 				action = ctrlIncrease
 			case float64(size) >= ctrlShrinkRatio*float64(target) &&
 				bp < ctrlBpLow && !commHigh:
@@ -272,12 +284,12 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 				case bp > ctrlBpHigh:
 					reason = "bp"
 				default:
-					reason = "comm"
+					reason = "down comm"
 				}
 			}
 			log.Printf("[CTRL] %s: %d -> %d (%s by %s: fill %.2f, fill time %.1f ms, timer %.0f%%, bp %.1f%%, queue %.2f ms%s (calm %.2f ms, limit %.2f ms), %.1f KB/s)",
 				c.OperatorName, size, next, action, reason,
-				fillAvg, fillMs, 100*timerShare, 100*bp, queueMs, commText(d), commBase, commLimit, tputAvg/1024)
+				fillAvg, fillMs, 100*timerShare, 100*bp, queueMs, downCommText(d), commBase, commLimit, tputAvg/1024)
 
 			if action == ctrlIncrease {
 				tputBefore = tputAvg // check this increase next time

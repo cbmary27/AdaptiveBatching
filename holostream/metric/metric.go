@@ -69,6 +69,10 @@ type MetricCollector struct {
 	queueBatches atomic.Int64 // number of batches counted in queueTotalNs
 	commTotalNs  atomic.Int64 // receiving side: sender dequeue -> received and decoded (incl. TCP buffers)
 	commBatches  atomic.Int64 // batches counted in commTotalNs
+	// Team 8: sending side: the communication time of this operator's
+	// outgoing links, as reported back by the receivers (back channel)
+	downCommTotalNs atomic.Int64
+	downCommBatches atomic.Int64
 }
 
 func NewMetricCollector(
@@ -326,4 +330,17 @@ func (mc *MetricCollector) ControllerTotals() (bpNs, queueNs, queueBatches int64
 // in ns and number of batches), for the batch size controller
 func (mc *MetricCollector) CommTotals() (commNs, commBatches int64) {
 	return mc.commTotalNs.Load(), mc.commBatches.Load()
+}
+
+// Team 8: add what a receiver reported back for one outgoing link since its
+// previous report (called by the back channel reader in Downstream)
+func (mc *MetricCollector) UpdateDownstreamComm(commNs, commBatches int64) {
+	mc.downCommTotalNs.Add(commNs)
+	mc.downCommBatches.Add(commBatches)
+}
+
+// Team 8: running total of the communication time on the outgoing links (sum
+// in ns and number of batches), for the batch size controller
+func (mc *MetricCollector) DownCommTotals() (commNs, commBatches int64) {
+	return mc.downCommTotalNs.Load(), mc.downCommBatches.Load()
 }
