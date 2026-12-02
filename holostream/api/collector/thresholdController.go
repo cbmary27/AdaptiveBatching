@@ -29,7 +29,7 @@ const (
 	// Steps
 	ctrlGrowFast       = 2.0                   // when there is backpressure
 	ctrlTargetFillTime = 50 * time.Millisecond // longest a batch should take to fill (a latency cap)
-	ctrlShrinkRatio    = 2.0                   // Team 8: decrease when a batch takes >= 2x the target to fill
+	ctrlShrinkRatio    = 1.5                   // Team 8: decrease when a batch takes >= 1.5x the target to fill
 
 	ctrlMinGain    = 1.10 // the next increase needs >= 10% more bytes/s than before the last one
 	ctrlRetryAfter = 15   // intervals to wait before growing again after an increase that did not help
@@ -44,6 +44,10 @@ const (
 	ctrlCommK     = 8.0 // high = calm level + 8x its normal variation ...
 	ctrlCommPolls = 4.0 // ... and at least 4 input polling intervals above it
 	ctrlCommLearn = 2.0 // calm level and variation only learn from intervals within 2x the variation
+
+	// Team 8: no decisions in the first seconds after the controller starts:
+	// the start-up backlog would trigger increases the steady rate does not need
+	ctrlStartupGrace = 10 * time.Second
 )
 
 type ctrlAction int
@@ -76,6 +80,7 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 	go func() {
 		//record the current running totals
 		prev := c.takeFillSnapshot()
+		started := time.Now() // Team 8: for the start-up grace period
 
 		//smoothed fill and queue time
 		var fillAvg float64
@@ -165,6 +170,12 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 			}
 			if blockInc > 0 {
 				blockInc--
+			}
+
+			// Team 8: start-up grace period: keep measuring, do not decide yet
+			if time.Since(started) < ctrlStartupGrace {
+				last, streak = ctrlHold, 0
+				continue
 			}
 
 			// Cool-down after a change: keep measuring, don't decide
