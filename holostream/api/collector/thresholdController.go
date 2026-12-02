@@ -218,9 +218,9 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 			action := ctrlHold
 			switch {
 			case blockInc == 0 && fillAvg > ctrlHighFill && timerShare < ctrlMaxTimerShare && // Team 8: timer share
-				// Team 8 TEST: bp commented out as an increase trigger, only down comm
-				// (bp > ctrlBpHigh || commHigh):
-				commHigh:
+				// Team 8: down comm catches a slow receiver (and earlier), bp a slow
+				// sender (per-batch cost in its own send path, invisible to comm)
+				(commHigh || bp > ctrlBpHigh):
 				action = ctrlIncrease
 			case float64(size) >= ctrlShrinkRatio*float64(target) &&
 				bp < ctrlBpLow && !commHigh:
@@ -280,11 +280,11 @@ func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
 			if action == ctrlIncrease {
 				switch {
 				case bp > ctrlBpHeavy:
-					reason = "heavy bp"
-				case bp > ctrlBpHigh:
-					reason = "bp"
-				default:
+					reason = "heavy bp" // first: it decides the 4x step
+				case commHigh:
 					reason = "down comm"
+				default:
+					reason = "bp"
 				}
 			}
 			log.Printf("[CTRL] %s: %d -> %d (%s by %s: fill %.2f, fill time %.1f ms, timer %.0f%%, bp %.1f%%, queue %.2f ms%s (calm %.2f ms, limit %.2f ms), %.1f KB/s)",
