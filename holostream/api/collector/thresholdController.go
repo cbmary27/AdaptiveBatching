@@ -68,7 +68,8 @@ func (a ctrlAction) String() string {
 // time: 1 for round robin (nil), one per downstream for keyBy. Used to turn
 // the total rate into the rate one pending batch fills at
 func (c *CollectorBase[T]) startThresholdController(numPending func() int) {
-	if os.Getenv("HOLO_CONTROLLER") == "" {
+	// Team 8: HOLO_CONTROLLER=batchtarget selects the batch target controller instead
+	if v := os.Getenv("HOLO_CONTROLLER"); v == "" || v == "batchtarget" {
 		return
 	}
 	log.Printf("[CTRL] %s: threshold controller on", c.OperatorName)
