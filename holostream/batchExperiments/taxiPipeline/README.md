@@ -34,15 +34,59 @@ The load is a list of phases, `rate:duration,...` in records/s, e.g.
 `20000:60s,80000:30s,10000:60s`. Records are spread evenly: the records due are
 sent every 10 ms tick.
 
-## Run (one node)
+The file has 6,007 trips; `clean` keeps 5,808 of them (96.7 %), which form
+4,167 distinct routes (the busiest route has 9 trips, so there are no hot
+keys). The sink therefore receives about 96.7 % of what the producer sends.
 
-Kafka must be running on `localhost:9092`.
+## Setup
+
+Kafka (KRaft mode) must run on `localhost:9092` on the node that runs the
+script (the scripts look for it in `~/kafka_2.13-3.9.0`, or `kafka-topics.sh`
+on the `PATH`):
+
+```bash
+cd ~/kafka_2.13-3.9.0
+# first time only: format the storage
+bin/kafka-storage.sh format -t "$(bin/kafka-storage.sh random-uuid)" -c config/kraft/server.properties
+# start it (again after every reboot of the node)
+bin/kafka-server-start.sh -daemon config/kraft/server.properties
+nc -z localhost 9092 && echo "Kafka up"
+```
+
+Every run creates its own topic (`taxi-<time>`), and a 5-minute run sends
+about 14 million records (a few GB) into Kafka. Delete the old topics now and
+then, or the disk fills up:
+
+```bash
+~/kafka_2.13-3.9.0/bin/kafka-topics.sh --bootstrap-server localhost:9092 --delete --topic 'taxi-.*'
+df -h ~
+```
+
+The scripts build everything they need (`make build_worker build_coordinator
+build_client build_taxi_producer`), so Go and make must be installed. For
+several nodes see [Run (multiple nodes)](#run-multiple-nodes).
+
+## Batch size and policies
+
+- A **static batch size** comes from `BatchSize` in `config.yaml` (bytes):
+  `sed -i 's/^BatchSize:.*/BatchSize: 2048/' config.yaml`.
+- A **batch size policy** (controller) is whatever your branch turns on. The
+  scripts pass every `HOLO_*` variable of your shell to all workers, so a policy
+  switched on by an environment variable works as is, e.g.
+  `HOLO_MY_POLICY=1 PHASES="..." ./scripts/batching/run_taxi.sh`. (On the
+  `threshold-backchannel` branch it is `HOLO_CONTROLLER=1`, and `HOLO_FILL_LOG=1`
+  logs the fill statistics every second; on other branches both do nothing.)
+- The policy's bounds are `MinBatchSize` and `MaxBatchSize` in `config.yaml`.
+  On `main` the max is 32768 (32 KB); our runs used 131072 (128 KB), so set it
+  the same if you want to compare with them.
+
+## Run (one node)
 
 ```bash
 # static batch size from config.yaml
 PHASES="20000:60s,80000:30s,10000:60s" ./scripts/batching/run_taxi.sh
 
-# with the batch size controller
+# with a batch size policy (here: the threshold controller)
 HOLO_CONTROLLER=1 HOLO_FILL_LOG=1 PHASES="20000:60s,80000:30s,10000:60s" ./scripts/batching/run_taxi.sh
 ```
 
@@ -61,8 +105,16 @@ Output in `logs/<LABEL>_<time>/`: `settings.txt` (phases, parallelism,
 ## Run (multiple nodes)
 
 `scripts/batching/run_taxi_mn.sh` takes the same settings plus `NODES`. Run it
-on node0, where Kafka runs (ssh to node0 with `-A`, so it can reach the other
-nodes):
+on node0, where Kafka runs. It expects the CloudLab node names (`node0`,
+`node1`, ...; resolved with `getent hosts`), and node0 must reach the other
+nodes over ssh without a password: ssh to node0 with `-A` (agent forwarding).
+Check before the first run (answer `yes` to new host keys):
+
+```bash
+for n in node1 node2 node3 node4; do ssh -o StrictHostKeyChecking=accept-new $n hostname; done
+```
+
+Then:
 
 ```bash
 NODES="node1 node2 node3 node4" PHASES="20000:60s,80000:30s,10000:60s" ./scripts/batching/run_taxi_mn.sh
@@ -80,8 +132,42 @@ NODES="node1 node2 node3 node4" PHASES="20000:60s,80000:30s,10000:60s" ./scripts
   changed.
 - `logs/<LABEL>_<time>/` gets the logs of all nodes (`worker_<node>_<i>.log`),
   the placement, the generated config, the metric DB, and in `settings.txt`
-  the nodes, their IPs and their clock offsets (`chronyc tracking`). The
-  communication times are measured across node clocks, so check the offsets.
+  the nodes and their IPs. It also tries `chronyc tracking` for the clock
+  offsets, but chronyc is not installed on the CloudLab nodes, so it shows
+  `n/a`. Communication times are measured across node clocks; the end-to-end
+  latency is not affected (producer and sink both run on node0).
+- The workers on the other nodes are stopped at the end of the run (and at the
+  start of the next one). If a run is aborted, check with
+  `for n in node1 node2 node3 node4; do ssh -n $n pgrep -xc worker; done`
+  (all 0) and stop leftovers with `ssh -n <node> pkill -x worker`.
+
+## Checking a run
+
+```bash
+d=$(ls -td logs/<LABEL>_*/ | head -1)
+tail -2 ${d}coordinator.log                 # ends with "All tasks deployed and running!"
+grep -il "panic\|fatal" ${d}*.log           # nothing
+grep -h "\[CHECK\]" ${d}worker_*.log | tail -2
+```
+
+- **`[CHECK]` (correctness):** the sink checks every record. Per route, the
+  trip count must go up by exactly 1 from one record to the next; a jump means
+  lost records, a repeat or a step back means a duplicate or reordering. Every
+  10 s it logs `[CHECK] records N, routes R, violations V, checksum C`, and the
+  first 10 violations one by one (`[CHECK] route ...: expected count ..., got
+  ...`). **`violations` must be 0.** With `routeStats` parallelism 2 this also
+  checks the keyBy: a route split over both tasks would show up as violations.
+- **Record count:** the sink total (third column of the last `[SINK]` line)
+  should be about 96.7 % of `records_emitted` in `producer.log`. It is a bit
+  short because the sink's last, partial second is never logged.
+- **Keeping up:** in each phase the sink's `count_per_sec` should be about
+  0.967 x the producer rate, and p50 should stay flat. A p50 that keeps
+  growing second after second means the pipeline is falling behind.
+- **Split between the two `routeStats` tasks:** the keyBy uses consistent
+  hashing with only 5 tokens per task (`HashPartitionNumTokens` in
+  `config.yaml`), so the routes may not split 50/50. With `HOLO_FILL_LOG=1`
+  (threshold-backchannel) each task's `[FILL] routeStats ... KB/s` shows its
+  share.
 
 ## Finding the rates
 
@@ -90,3 +176,16 @@ not apply. Start with a capacity ramp (e.g.
 `5000:30s,20000:30s,40000:30s,60000:30s,80000:30s,100000:30s`) and look for the
 phase where the sink falls behind the producer; then set the experiment phases
 relative to that maximum.
+
+For orientation, measured with `routeStats` parallelism 1 (the earlier setup,
+`STATSPAR=1`; parallelism 2 will be higher) and `MaxBatchSize` 128 KB:
+
+| Setup   | Highest sink rate (records/s)                                        |
+| ------- | -------------------------------------------------------------------- |
+| 1 node  | about 150k (static 32 KB), about 106k (static 2 KB)                  |
+| 5 nodes | at least 121k (static 32 KB, kept up at 125k input), about 85k (static 2 KB) |
+
+(Producer rate = sink rate / 0.967.)
+
+Phases we used: 1 node `5000:60s,75000:60s,140000:60s,20000:60s,180000:30s,5000:60s`,
+5 nodes `5000:60s,50000:60s,95000:60s,15000:60s,125000:30s,5000:60s`.
