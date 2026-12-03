@@ -15,7 +15,7 @@ import (
 
 // Team 8: taxi benchmark pipeline (real work per record, no busy-wait).
 //
-// kafkaSource -> parse -> clean -> tripMetrics -> routeStats -> sink
+// kafkaSource -> parse (mapper) -> clean (filter) -> tripMetrics (mapper) -> routeStats (stateful mapper) -> sink
 //
 // The producer (./producer) replays the NYC taxi trips CSV into Kafka, one
 // line per record, at the rates given by its -phases flag.
