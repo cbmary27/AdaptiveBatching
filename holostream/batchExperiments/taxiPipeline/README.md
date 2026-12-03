@@ -100,7 +100,9 @@ HOLO_CONTROLLER=1 HOLO_FILL_LOG=1 PHASES="20000:60s,80000:30s,10000:60s" ./scrip
 
 Output in `logs/<LABEL>_<time>/`: `settings.txt` (phases, parallelism,
 `HOLO_*` variables, batch settings from `config.yaml`), `worker_*.log`,
-`producer.log`, `coordinator.log` and `sink.csv` (the `[SINK]` lines).
+`producer.log`, `coordinator.log`, `sink.csv` (the `[SINK]` lines) and
+`metricDB/` (the framework metrics database of the run). Each run starts with
+an empty `data/metricDB` and an empty `data/pebble` (the routeStats state).
 
 ## Run (multiple nodes)
 
