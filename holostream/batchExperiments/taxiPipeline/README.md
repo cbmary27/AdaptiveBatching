@@ -6,14 +6,14 @@ batch size controller under varying load.
 
 ## Pipeline
 
-`kafkaSource -> parse -> clean -> enrich -> routeStats -> sink` (parallelism 1 each by default = 6 workers)
+`kafkaSource -> parse -> clean -> tripMetrics -> routeStats -> sink` (by default parallelism 1 each, routeStats 2 = 7 workers)
 
 | Operator      | Type        | Work per record                                                                                                   | Output record          |
 | ------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | `kafkaSource` | KafkaSource | reads one CSV line                                                                                                | raw line, ~170 B       |
 | `parse`       | Map         | splits the line, parses 2 date-times, 2 ints and 5 floats                                                         | `Trip` (12 fields)     |
 | `clean`       | Filter      | drops unparsable lines and trips with a bad distance, duration, passenger count, speed or a point outside the grid | `Trip`                 |
-| `enrich`      | Map         | grid cells and route ID (same grid as `query/taxi`), haversine distance, speed, fare estimate, pickup hour         | `Ride` (7 fields, ~50 B) |
+| `tripMetrics` | Map         | grid cells and route ID (same grid as `query/taxi`), haversine distance, speed, fare estimate, pickup hour         | `Ride` (7 fields, ~50 B) |
 | `routeStats`  | StatefulMap | keyed by route ID: running count, mean distance, mean speed, total fare, kept in the state backend (`config.yaml`) | `RouteStats`           |
 | `sink`        | Sink        | logs `[SINK] unix_ms,count_per_sec,total,p50_ms,p99_ms,max_ms` every second (same format as the map-filter pipeline) | -                      |
 
@@ -50,12 +50,38 @@ HOLO_CONTROLLER=1 HOLO_FILL_LOG=1 PHASES="20000:60s,80000:30s,10000:60s" ./scrip
 | ----------------------- | ----------- | --------------------------------------- |
 | `PHASES`                | `10000:60s` | producer load phases                    |
 | `LABEL`                 | `taxi`      | prefix of the log folder `logs/<LABEL>_<time>` |
-| `PARSEPAR` `CLEANPAR` `ENRICHPAR` `STATSPAR` | 1 | parallelism per operator |
+| `PARSEPAR` `CLEANPAR` `METRICSPAR` | 1 | parallelism per operator |
+| `STATSPAR` | 2 | parallelism of `routeStats` (keyBy by route over the tasks; `STATSPAR=1` for the earlier runs' setup) |
 | `DRAIN_SECS`            | 20          | wait after the producer finishes        |
 
 Output in `logs/<LABEL>_<time>/`: `settings.txt` (phases, parallelism,
 `HOLO_*` variables, batch settings from `config.yaml`), `worker_*.log`,
 `producer.log`, `coordinator.log` and `sink.csv` (the `[SINK]` lines).
+
+## Run (multiple nodes)
+
+`scripts/batching/run_taxi_mn.sh` takes the same settings plus `NODES`. Run it
+on node0, where Kafka runs (ssh to node0 with `-A`, so it can reach the other
+nodes):
+
+```bash
+NODES="node1 node2 node3 node4" PHASES="20000:60s,80000:30s,10000:60s" ./scripts/batching/run_taxi_mn.sh
+```
+
+- `kafkaSource` and `sink` run on node0: Kafka is at `localhost:9092`, and the
+  sink uses the same clock as the producer, so the latencies stay exact. The
+  other operators go round robin over `NODES`, so every hop crosses the
+  network. With the defaults (7 tasks) `parse`, `clean`, `tripMetrics` and the
+  first `routeStats` task get node1-node4, the second `routeStats` task node1.
+- Each node gets a run folder `~/mn_taxi/<LABEL>_<time>/` with the binaries, a
+  generated `config.yaml` and `placement.txt`. The generated config is a copy
+  of `./config.yaml` (batch size etc. come from it) with the coordinator
+  address set to node0 and the custom placement; `./config.yaml` is not
+  changed.
+- `logs/<LABEL>_<time>/` gets the logs of all nodes (`worker_<node>_<i>.log`),
+  the placement, the generated config, the metric DB, and in `settings.txt`
+  the nodes, their IPs and their clock offsets (`chronyc tracking`). The
+  communication times are measured across node clocks, so check the offsets.
 
 ## Finding the rates
 

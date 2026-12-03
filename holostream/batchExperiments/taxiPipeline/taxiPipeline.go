@@ -15,7 +15,7 @@ import (
 
 // Team 8: taxi benchmark pipeline (real work per record, no busy-wait).
 //
-// kafkaSource -> parse -> clean -> enrich -> routeStats -> sink
+// kafkaSource -> parse -> clean -> tripMetrics -> routeStats -> sink
 //
 // The producer (./producer) replays the NYC taxi trips CSV into Kafka, one
 // line per record, at the rates given by its -phases flag.
@@ -24,8 +24,8 @@ import (
 //   HOLO_KAFKA_TOPIC          topic to read (set by the run script)
 //   HOLO_PARSE_PARALLELISM    default 1
 //   HOLO_CLEAN_PARALLELISM    default 1
-//   HOLO_ENRICH_PARALLELISM   default 1
-//   HOLO_STATS_PARALLELISM    default 1
+//   HOLO_METRICS_PARALLELISM  default 1 (tripMetrics)
+//   HOLO_STATS_PARALLELISM    default 2 (keyBy by route over 2 tasks)
 
 // Record from Kafka: a raw CSV line
 type Line = tuple.Tuple3[
@@ -50,7 +50,7 @@ type Trip = tuple.Tuple12[
 	float64, // V12: dropoff latitude
 ]
 
-// Enriched ride (after enrich): small, no strings
+// Ride with its computed metrics (after tripMetrics): small, no strings
 type Ride = tuple.Tuple7[
 	int64,   // V1: creation time (ns)
 	int64,   // V2: route ID (from the start and end grid cells)
@@ -104,10 +104,10 @@ func TaxiDataflow() *dataflow.Dataflow {
 	clean.SetParallelism(envInt("HOLO_CLEAN_PARALLELISM", 1))
 	dataflow.AddOperator(df, clean)
 
-	// Enrich: grid cells, route, distance, speed, fare
-	enrich := dataflow.NewMapper("enrich", enrichTrip)
-	enrich.SetParallelism(envInt("HOLO_ENRICH_PARALLELISM", 1))
-	dataflow.AddOperator(df, enrich)
+	// Trip metrics: grid cells, route, distance, speed, fare
+	tripMetrics := dataflow.NewMapper("tripMetrics", computeTripMetrics)
+	tripMetrics.SetParallelism(envInt("HOLO_METRICS_PARALLELISM", 1))
+	dataflow.AddOperator(df, tripMetrics)
 
 	// Route stats: running statistics per route, kept in the state backend
 	routeKey := ka.NewKeyAssigner(func(r *Ride) int64 { return r.V2 })
@@ -116,7 +116,7 @@ func TaxiDataflow() *dataflow.Dataflow {
 		routeKey,
 		updateRouteStats,
 	)
-	stats.SetParallelism(envInt("HOLO_STATS_PARALLELISM", 1))
+	stats.SetParallelism(envInt("HOLO_STATS_PARALLELISM", 2))
 	dataflow.AddOperator(df, stats)
 
 	// Sink: end-to-end latency, logged once a second
@@ -126,8 +126,8 @@ func TaxiDataflow() *dataflow.Dataflow {
 
 	dataflow.Add1To1Stream(df, source, parse)
 	dataflow.Add1To1Stream(df, parse, clean)
-	dataflow.Add1To1Stream(df, clean, enrich)
-	dataflow.Add1To1Stream(df, enrich, stats) // keyed by route ID
+	dataflow.Add1To1Stream(df, clean, tripMetrics)
+	dataflow.Add1To1Stream(df, tripMetrics, stats) // keyed by route ID
 	dataflow.Add1To1Stream(df, stats, sink)
 
 	return df
@@ -189,7 +189,7 @@ func validTrip(t *Trip) bool {
 	return okStart && okEnd // both ends inside the 300 x 300 grid
 }
 
-func enrichTrip(t *Trip) *Ride {
+func computeTripMetrics(t *Trip) *Ride {
 	start, _ := cellID(t.V9, t.V10) // inside the grid: checked by clean
 	end, _ := cellID(t.V11, t.V12)
 

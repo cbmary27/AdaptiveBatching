@@ -9,10 +9,12 @@
 #
 # Placement: kafkaSource and sink on this node (Kafka is at localhost:9092,
 # and the sink uses the same clock as the producer), the other operators
-# round robin over NODES (parallelism 1: parse, clean, enrich, routeStats on
-# one node each, so every hop crosses the network).
+# round robin over NODES, so every hop crosses the network (with the defaults:
+# parse, clean, tripMetrics, routeStats task 0 on node1-node4, routeStats
+# task 1 on node1).
 #
-# Parallelism per operator (default 1 each): PARSEPAR CLEANPAR ENRICHPAR STATSPAR
+# Parallelism per operator: PARSEPAR CLEANPAR METRICSPAR (default 1 each),
+# STATSPAR (default 2: keyBy by route over 2 tasks; STATSPAR=1 for the old setup)
 #
 # Each node gets a run folder ~/mn_taxi/<label>_<time>/ with the binaries, a
 # generated config.yaml (a copy of ./config.yaml with the coordinator address
@@ -34,8 +36,8 @@ NODES=${NODES:-}
 
 PARSEPAR=${PARSEPAR:-1}
 CLEANPAR=${CLEANPAR:-1}
-ENRICHPAR=${ENRICHPAR:-1}
-STATSPAR=${STATSPAR:-1}
+METRICSPAR=${METRICSPAR:-1}
+STATSPAR=${STATSPAR:-2}
 
 STAMP=$(date +%Y%m%d_%H%M%S)
 TOPIC="${TOPIC:-taxi-$STAMP}"
@@ -88,7 +90,7 @@ add_tasks() { # operator count
 }
 add_tasks parse "$PARSEPAR"
 add_tasks clean "$CLEANPAR"
-add_tasks enrich "$ENRICHPAR"
+add_tasks tripMetrics "$METRICSPAR"
 add_tasks routeStats "$STATSPAR"
 TASKS+=("sink $COORD_IP")
 
@@ -139,7 +141,7 @@ export HOLO_QUERY=taxi
 export HOLO_KAFKA_TOPIC="$TOPIC"
 export HOLO_PARSE_PARALLELISM="$PARSEPAR"
 export HOLO_CLEAN_PARALLELISM="$CLEANPAR"
-export HOLO_ENRICH_PARALLELISM="$ENRICHPAR"
+export HOLO_METRICS_PARALLELISM="$METRICSPAR"
 export HOLO_STATS_PARALLELISM="$STATSPAR"
 HOLO_ENV=$(env | grep '^HOLO_' | sort | tr '\n' ' ')
 
@@ -160,7 +162,7 @@ sleep 1
 # Record the settings of this run
 {
     echo "phases=$PHASES topic=$TOPIC tasks=${#TASKS[@]}"
-    echo "parallelism parse=$PARSEPAR clean=$CLEANPAR enrich=$ENRICHPAR stats=$STATSPAR"
+    echo "parallelism parse=$PARSEPAR clean=$CLEANPAR tripMetrics=$METRICSPAR stats=$STATSPAR"
     echo "coordinator node0=$COORD_IP"
     for n in "${NODE_LIST[@]}"; do echo "node $n=${NODE_IP[$n]}"; done
     echo "placement:"

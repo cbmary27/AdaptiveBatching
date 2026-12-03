@@ -23,7 +23,7 @@ func DefaultDataflow() *dataflow.Dataflow {
 		return batching.KafkaMapFilterDataflow()
 	}
 
-	// Team 8: taxi benchmark (kafkaSource -> parse -> clean -> enrich -> routeStats -> sink)
+	// Team 8: taxi benchmark (kafkaSource -> parse -> clean -> tripMetrics -> routeStats -> sink)
 	if os.Getenv("HOLO_QUERY") == "taxi" {
 		log.Println("[Job INFO] run taxi dataflow")
 		return taxiPipeline.TaxiDataflow()

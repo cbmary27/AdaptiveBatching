@@ -6,7 +6,8 @@
 # With the batch size controller:
 #   HOLO_CONTROLLER=1 HOLO_FILL_LOG=1 PHASES="..." ./scripts/batching/run_taxi.sh
 #
-# Parallelism per operator (default 1 each): PARSEPAR CLEANPAR ENRICHPAR STATSPAR
+# Parallelism per operator: PARSEPAR CLEANPAR METRICSPAR (default 1 each),
+# STATSPAR (default 2: keyBy by route over 2 tasks; STATSPAR=1 for the old setup)
 
 set -euo pipefail
 
@@ -17,9 +18,9 @@ LABEL=${LABEL:-taxi}
 
 PARSEPAR=${PARSEPAR:-1}
 CLEANPAR=${CLEANPAR:-1}
-ENRICHPAR=${ENRICHPAR:-1}
-STATSPAR=${STATSPAR:-1}
-NW=$((2 + PARSEPAR + CLEANPAR + ENRICHPAR + STATSPAR)) # + source and sink
+METRICSPAR=${METRICSPAR:-1}
+STATSPAR=${STATSPAR:-2}
+NW=$((2 + PARSEPAR + CLEANPAR + METRICSPAR + STATSPAR)) # + source and sink
 
 STAMP=$(date +%Y%m%d_%H%M%S)
 TOPIC="${TOPIC:-taxi-$STAMP}"
@@ -63,13 +64,13 @@ export HOLO_QUERY=taxi
 export HOLO_KAFKA_TOPIC="$TOPIC"
 export HOLO_PARSE_PARALLELISM="$PARSEPAR"
 export HOLO_CLEAN_PARALLELISM="$CLEANPAR"
-export HOLO_ENRICH_PARALLELISM="$ENRICHPAR"
+export HOLO_METRICS_PARALLELISM="$METRICSPAR"
 export HOLO_STATS_PARALLELISM="$STATSPAR"
 
 # Record the settings of this run
 {
     echo "phases=$PHASES topic=$TOPIC workers=$NW"
-    echo "parallelism parse=$PARSEPAR clean=$CLEANPAR enrich=$ENRICHPAR stats=$STATSPAR"
+    echo "parallelism parse=$PARSEPAR clean=$CLEANPAR tripMetrics=$METRICSPAR stats=$STATSPAR"
     env | grep '^HOLO_' | sort
     grep -E '^(BatchSize|MinBatchSize|MaxBatchSize|BufferSize|PendingBatchTimeoutInterval|StateBackendType):' config.yaml
 } > "$OUT/settings.txt"
