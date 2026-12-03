@@ -59,6 +59,10 @@ cleanup
 sleep 1
 
 rm -rf data/metricDB
+# Team 8: start with empty state. The pebble state backend keeps its DB in
+# data/pebble/ (one per worker port), so without this routeStats would continue
+# the counts of the previous run
+rm -rf data/pebble
 
 export HOLO_QUERY=taxi
 export HOLO_KAFKA_TOPIC="$TOPIC"
@@ -100,6 +104,10 @@ for p in coordinator worker; do
     pgrep -f "[.]/bin/$p" >/dev/null || echo "NOTE: $p not running at end (check logs)"
 done
 grep -il "panic\|fatal" "$OUT"/*.log 2>/dev/null | sed "s|^|CRASH/PANIC found in: |" || true
+
+# Team 8: save the framework metrics database of this run (the next run
+# deletes data/metricDB)
+cp -r data/metricDB "$OUT/" 2>/dev/null || echo "NOTE: no metric DB found"
 
 sed -n 's/.*\[SINK\] //p' "$OUT"/worker_*.log > "$OUT/sink.csv"
 echo "Sink lines: $(wc -l < "$OUT/sink.csv") -> $OUT/sink.csv"
