@@ -31,10 +31,21 @@ type fillStats struct {
 }
 
 // Called once per batch sent: 3 atomic adds and 1 atomic load
+// func (c *CollectorBase[T]) recordFlush(reason flushReason, numBytes uint64) {
+// 	c.fill.batches[reason].Add(1)
+// 	c.fill.bytes[reason].Add(int64(numBytes))
+// 	c.fill.capacity[reason].Add(c.batchSize.Load())
+// }
+
 func (c *CollectorBase[T]) recordFlush(reason flushReason, numBytes uint64) {
+	c.recordFlushSize(reason, numBytes, c.batchSize.Load())
+}
+
+// Team 8: like recordFlush, with the batch size of the channel the batch went to
+func (c *CollectorBase[T]) recordFlushSize(reason flushReason, numBytes uint64, size int64) {
 	c.fill.batches[reason].Add(1)
 	c.fill.bytes[reason].Add(int64(numBytes))
-	c.fill.capacity[reason].Add(c.batchSize.Load())
+	c.fill.capacity[reason].Add(size)
 }
 
 // Team 8: the totals at one moment, as plain numbers

@@ -280,6 +280,9 @@ func (c *CollectorBase[T]) connectToNewDownstreamsHelper(
 			c.MetricCollector,
 			c.OperatorName,
 		)
+		// Team 8: every channel follows the collector's size after rescaling
+		newDownstream.BatchSize.Store(c.batchSize.Load())
+
 		go newDownstream.ConsumeOutputBuffer(c.Encoder, false)
 
 		// Add the new downstream to the map

@@ -3,6 +3,7 @@ package network
 import (
 	"log"
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/CS-551/HoloStream/api/tuple"
@@ -30,6 +31,9 @@ type Downstream[T tuple.Tuple] struct {
 	// Pointer to the MetricCollector. This is used to record the network
 	// related metrics during runtime
 	MetricCollector *metric.MetricCollector
+
+	// Team 8: batch size of this channel
+	BatchSize atomic.Int64
 }
 
 // Initialize a downstream struct - including allocate output buffer
@@ -44,13 +48,26 @@ func NewDownStream[T tuple.Tuple](
 		log.Println("[info] No metric collector is configured")
 	}
 
-	return &Downstream[T]{
+	//Team 8
+
+	ds := &Downstream[T]{
 		Config:          config,
 		DownstreamAddr:  downstreamAddr,
 		OutputBuffer:    buffer.NewOutputRingBuffer[T](config),
 		MetricCollector: metricCollector,
 		OperatorName:    operatorName,
 	}
+	ds.BatchSize.Store(config.BatchSize)
+
+	// return &Downstream[T]{
+	// 	Config:          config,
+	// 	DownstreamAddr:  downstreamAddr,
+	// 	OutputBuffer:    buffer.NewOutputRingBuffer[T](config),
+	// 	MetricCollector: metricCollector,
+	// 	OperatorName:    operatorName,
+	// }
+
+	return ds
 }
 
 // Network routine that consumes the output buffer

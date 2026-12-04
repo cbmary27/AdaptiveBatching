@@ -102,6 +102,8 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 		defer c.Unlock()
 		return len(c.CurBatches)
 	})
+
+	c.startTestChannelSizes() // Team 8: TEST ONLY (HOLO_CHANNEL_SIZES)
 }
 
 // Implement Collector interface - consume the resulting record
@@ -119,14 +121,17 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 	// Emiting record is synchronized
 	c.Lock()
 
-	// Team 8: read this collector's batch size once per record
-	batchSize := int(c.GetBatchSize())
+	// // Team 8: read this collector's batch size once per record
+	// batchSize := int(c.GetBatchSize())
 
 	// Determine which downstream task to go based on key partition
 	downstreamWorkerId := c.RoutingTable.KeyToWorkerID(serializedKey)
 	downstream := c.getDownstreamByWorkerID(downstreamWorkerId)
 	targetBatch := c.getPendingBatchByWorkerID(downstreamWorkerId)
 	recordSize := c.GetSize(t)
+
+	// Team 8: read this channel's batch size once per record
+	batchSize := int(downstream.BatchSize.Load())
 
 	// Team 8 addition
 	// Check if current batch has sufficient space to hold the record
@@ -137,7 +142,7 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 		// buffer
 		if targetBatch.TotalNumRecords > 0 {
 
-			c.recordFlush(flushFull, targetBatch.TotalNumBytes)
+			c.recordFlushSize(flushFull, targetBatch.TotalNumBytes, downstream.BatchSize.Load())
 
 			// Flush current batch, push the batch into the output buffer
 			downstream.PushToBuffer(targetBatch)
@@ -277,7 +282,8 @@ func (c *KeybyCollector[T, K]) flushAllPendingBatches(reason flushReason) {
 		// Flush the batch if it's not empty
 		if batch.TotalNumRecords > 0 {
 
-			c.recordFlush(reason, batch.TotalNumBytes)
+			// c.recordFlush(reason, batch.TotalNumBytes)
+			c.recordFlushSize(reason, batch.TotalNumBytes, c.Downstreams[workerId].BatchSize.Load()) // Team 8: channel's size
 
 			// Flush the batch
 			c.Downstreams[workerId].PushToBuffer(batch)
