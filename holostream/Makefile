@@ -26,6 +26,9 @@ build_spike_producer: batchExperiments/staticBatchingBenchmarks/spike_Load/spike
 build_batching_producer: batchExperiments/mapFilterPipeline/producer/producer.go
 	go build -o ./bin/batchingProducer ./batchExperiments/mapFilterPipeline/producer
 
+build_taxi_producer: batchExperiments/taxiPipeline/producer/producer.go
+	go build -o ./bin/taxiProducer ./batchExperiments/taxiPipeline/producer
+
 # Build gRPC
 pb: $(PROTO_FILES)
 	protoc \
