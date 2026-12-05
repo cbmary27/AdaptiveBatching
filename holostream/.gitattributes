@@ -1,0 +1,5 @@
+# Team 8: shell and Python scripts must keep LF line endings, also in a
+# Windows checkout (CRLF breaks bash and the python3 shebang in WSL/Linux)
+*.sh text eol=lf
+*.py text eol=lf
+Makefile text eol=lf

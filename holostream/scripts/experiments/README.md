@@ -54,7 +54,7 @@ Rules the harness enforces, so the comparison is fair:
 
 ## Setup
 
-You need Go and make (the harness builds the binaries), Python 3 (standard
+You need Go (the harness builds the binaries itself with `go build`), Python 3 (standard
 library only; `pip install matplotlib` for the figures), and Kafka running on
 `localhost:9092` on the machine you start from (node0 on CloudLab).
 

@@ -30,16 +30,13 @@ func DefaultDataflow() *dataflow.Dataflow {
 		return taxiPipeline.TaxiDataflow()
 	}
 
-<<<<<<< HEAD
-	// Team 8: HOLO_QUERY=keyby (or unset) is the keyby baseline
-=======
 	// Team 8: skewed keyBy benchmark (kafkaSource -> parse x2 -> keyBy device -> aggregate x3 -> sink)
 	if os.Getenv("HOLO_QUERY") == "skew" {
 		log.Println("[Job INFO] run skew dataflow")
 		return skewPipeline.SkewDataflow()
 	}
 
->>>>>>> origin/threshold-backchannel
+	// Team 8: HOLO_QUERY=keyby (or unset) is the keyby baseline
 	log.Println("[Job INFO] run keyby baseline dataflow")
 	return staticBatchingBenchmarks.Keyby_Baseline_Query()
 }

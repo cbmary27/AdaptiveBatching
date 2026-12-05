@@ -44,7 +44,8 @@ sys.path.insert(0, HERE)
 import analyze  # noqa: E402  (scripts/experiments/analyze.py)
 
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10"]
-BINARIES = ["worker", "coordinator", "client", "benchProducer"]
+BINARIES = {"worker": "./cmd/worker", "coordinator": "./cmd/coordinator", "client": "./cmd/client",
+            "benchProducer": "./cmd/benchProducer"}
 
 
 def log(msg):
@@ -254,7 +255,8 @@ def do_run(exp, pipe, policy, run_dir, phases, stage, rep, monitor=None):
                 f.write("%s=%s\n" % (k, env[k]))
     log("%s | %s | rep %s | phases %s" % (stage, policy["spec"], rep, phases))
     with open(os.path.join(run_dir, "run_once.log"), "w") as out:
-        proc = subprocess.Popen([os.path.join(HERE, "run_once.sh")], env=env, stdout=out, stderr=subprocess.STDOUT)
+        proc = subprocess.Popen(["bash", os.path.join(HERE, "run_once.sh")],  # bash: works without the exec bit
+                                env=env, stdout=out, stderr=subprocess.STDOUT)
         stopped = False
         while proc.poll() is None:
             time.sleep(2)
@@ -431,6 +433,8 @@ def stage_latency(exp, pipe, policies):
                     res["sustained"] = j["verdict"] == "pass"
                     res["rate"] = rate
                     res["latency"] = analyze.latency_stats(analyze.read_hist(run_dir), t0, ph["end"])
+                    if not res["latency"].get("count"):  # sink without histograms
+                        res["latency"] = analyze.latency_stats_approx(sink, t0, ph["end"])
                     total = (sink[-1]["total"] if sink else 0) - primed_records(run_dir, pipe)
                     res["delivered_ratio"] = round(total / (ph["sent"] * pipe["selectivity"]), 4) if ph["sent"] else None
                     chk = analyze.read_check(run_dir)
@@ -466,14 +470,15 @@ def save_exp(exp):
 
 
 def build(exp):
-    log("building binaries (make)")
-    r = subprocess.run(["make", "-C", REPO, "build_worker", "build_coordinator", "build_client", "build_bench_producer"],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit("build failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
-    os.makedirs(os.path.join(exp["dir"], "bin"), exist_ok=True)
-    for b in BINARIES:
-        shutil.copy2(os.path.join(REPO, "bin", b), os.path.join(exp["dir"], "bin", b))
+    # go build directly (not make), so the harness works whatever the
+    # branch's Makefile looks like
+    log("building binaries (go build)")
+    out = os.path.join(exp["dir"], "bin")
+    os.makedirs(out, exist_ok=True)
+    for b, pkg in BINARIES.items():
+        r = subprocess.run(["go", "build", "-o", os.path.join(out, b), pkg], cwd=REPO, capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit("go build %s failed:\n%s%s" % (pkg, r.stdout[-3000:], r.stderr[-3000:]))
 
 
 def kv_list(items, what):

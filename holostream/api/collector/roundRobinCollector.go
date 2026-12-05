@@ -76,6 +76,7 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 	}
 
 	c.startThresholdController(nil)
+	c.startBatchTargetController(nil) // Team 8: Oz's batch target controller (HOLO_CONTROLLER=batchtarget)
 }
 
 // Implement Collector interface - consume the resulting record

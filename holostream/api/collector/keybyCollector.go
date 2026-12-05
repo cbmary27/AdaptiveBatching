@@ -102,6 +102,11 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 		defer c.Unlock()
 		return len(c.CurBatches)
 	})
+	c.startBatchTargetController(func() int {
+		c.Lock()
+		defer c.Unlock()
+		return len(c.CurBatches)
+	}) // Team 8: Oz's batch target controller (HOLO_CONTROLLER=batchtarget)
 
 	c.startTestChannelSizes() // Team 8: TEST ONLY (HOLO_CHANNEL_SIZES)
 }

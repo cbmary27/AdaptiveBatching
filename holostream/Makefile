@@ -26,7 +26,6 @@ build_spike_producer: batchExperiments/staticBatchingBenchmarks/spike_Load/spike
 build_batching_producer: batchExperiments/mapFilterPipeline/producer/producer.go
 	go build -o ./bin/batchingProducer ./batchExperiments/mapFilterPipeline/producer
 
-<<<<<<< HEAD
 # Team 8: name used by scripts/batching/run_kmf.sh
 build_mapfilter_producer: build_batching_producer
 
@@ -37,13 +36,9 @@ build_taxi_producer: batchExperiments/taxiPipeline/producer/producer.go
 # (used by scripts/experiments/)
 build_bench_producer: cmd/benchProducer/benchProducer.go
 	go build -o ./bin/benchProducer ./cmd/benchProducer
-=======
-build_taxi_producer: batchExperiments/taxiPipeline/producer/producer.go
-	go build -o ./bin/taxiProducer ./batchExperiments/taxiPipeline/producer
 
 build_skew_producer: batchExperiments/skewPipeline/producer/producer.go
 	go build -o ./bin/skewProducer ./batchExperiments/skewPipeline/producer
->>>>>>> origin/threshold-backchannel
 
 # Build gRPC
 pb: $(PROTO_FILES)

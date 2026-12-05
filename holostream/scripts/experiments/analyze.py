@@ -243,7 +243,7 @@ def latency_stats(hist, t0, t1):
         return HIST_BASE ** (b + 0.5) / 1000.0
 
     keys = sorted(merged)
-    out = dict(count=n, mean_ms=round(sum(value_ms(b) * merged[b] for b in keys) / n, 2))
+    out = dict(count=n, approx=False, mean_ms=round(sum(value_ms(b) * merged[b] for b in keys) / n, 2))
     for name, q in (("p50_ms", 0.50), ("p95_ms", 0.95), ("p99_ms", 0.99), ("p999_ms", 0.999)):
         target, acc = q * n, 0
         for b in keys:
@@ -253,6 +253,28 @@ def latency_stats(hist, t0, t1):
                 break
     out["max_ms"] = round(value_ms(keys[-1]), 2)
     return out
+
+
+def latency_stats_approx(sink, t0, t1):
+    """Fallback for a sink that logs no [SINKHIST] lines (it does not use
+    benchkit.LatencySink): weighted by records per second, the median of the
+    per-second p50s and of the per-second p99s. Not the true window p99 (a
+    short spike counts for only one second), so reports mark it approx."""
+    rows = [r for r in sink if t0 < r["ts"] <= t1 and r["count"] > 0]
+    n = sum(r["count"] for r in rows)
+    if n == 0:
+        return dict(count=0)
+
+    def wmedian(key):
+        acc = 0
+        for r in sorted(rows, key=lambda r: r[key]):
+            acc += r["count"]
+            if acc >= n / 2:
+                return round(r[key], 2)
+
+    return dict(count=n, approx=True, p50_ms=wmedian("p50"), p99_ms=wmedian("p99"),
+                mean_ms=round(sum(r["p50"] * r["count"] for r in rows) / n, 2),
+                max_ms=round(max(r["max"] for r in rows), 2))
 
 
 # --------------------------------------------------------------------------
@@ -406,6 +428,11 @@ def report(exp_dir):
             L.append("\n- `%s` vs baseline (p99): %s" % (p, "ranges of the reps **overlap**, so no clear difference"
                                                          if _overlap(latvals[p], latvals[baseline]) else
                                                          "ranges of the reps do not overlap"))
+
+    if any(r.get("latency", {}).get("approx") for r in lat):
+        L.append("\n- **Approximate latencies:** this pipeline's sink logs no `[SINKHIST]` histograms (it does not "
+                 "use `benchkit.LatencySink`), so p50/p99 are the record-weighted medians of the per-second values, "
+                 "and p95/p99.9 are missing. Switch the sink to `benchkit.NewLatencySink()` for exact percentiles.")
 
     failed = [r for r in results if r["status"] != "ok"]
     if failed:
