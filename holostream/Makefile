@@ -29,6 +29,9 @@ build_batching_producer: batchExperiments/mapFilterPipeline/producer/producer.go
 build_taxi_producer: batchExperiments/taxiPipeline/producer/producer.go
 	go build -o ./bin/taxiProducer ./batchExperiments/taxiPipeline/producer
 
+build_skew_producer: batchExperiments/skewPipeline/producer/producer.go
+	go build -o ./bin/skewProducer ./batchExperiments/skewPipeline/producer
+
 # Build gRPC
 pb: $(PROTO_FILES)
 	protoc \

@@ -6,6 +6,7 @@ import (
 
 	"github.com/CS-551/HoloStream/api/dataflow"
 	batching "github.com/CS-551/HoloStream/batchExperiments/mapFilterPipeline"
+	"github.com/CS-551/HoloStream/batchExperiments/skewPipeline"
 	"github.com/CS-551/HoloStream/batchExperiments/staticBatchingBenchmarks"
 	"github.com/CS-551/HoloStream/batchExperiments/taxiPipeline"
 )
@@ -27,6 +28,12 @@ func DefaultDataflow() *dataflow.Dataflow {
 	if os.Getenv("HOLO_QUERY") == "taxi" {
 		log.Println("[Job INFO] run taxi dataflow")
 		return taxiPipeline.TaxiDataflow()
+	}
+
+	// Team 8: skewed keyBy benchmark (kafkaSource -> parse x2 -> keyBy device -> aggregate x3 -> sink)
+	if os.Getenv("HOLO_QUERY") == "skew" {
+		log.Println("[Job INFO] run skew dataflow")
+		return skewPipeline.SkewDataflow()
 	}
 
 	log.Println("[Job INFO] run keyby baseline dataflow")
