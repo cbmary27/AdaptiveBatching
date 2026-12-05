@@ -31,7 +31,7 @@ BatchSize: 32768
 # Just starter values
 # Adaptive batching: bounds for the runtime batch size limit (bytes)
 MinBatchSize: 1024
-MaxBatchSize: 32768
+MaxBatchSize: 131072
 
 # For pre-allocated batch in batch pool, default initial # of allocated record
 # slots

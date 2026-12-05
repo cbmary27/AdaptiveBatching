@@ -68,6 +68,15 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 	// So we need at most extra 18 bytes for the batch byte buffer
 	buf := make([]byte, upstream.Config.BatchSize+18)
 
+	// Team-8: the network buffer never grows past the max batch size
+	// (0 in configuration.Default(), e.g. in tests: fall back to BatchSize).
+	// This also rejects a corrupt header claiming a huge batch size
+	maxBatchSize := upstream.Config.MaxBatchSize
+	if maxBatchSize <= 0 {
+		maxBatchSize = upstream.Config.BatchSize
+	}
+	maxBufSize := int(maxBatchSize) + 18
+
 	var ok bool
 	var offset int
 	var err error
@@ -147,6 +156,42 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 				log.Fatalf("Error decoding batch metadata: %v", err)
 			}
 
+			// Team-8: grow the network buffer if this batch does not fit. The
+			// batch size is known from the header read above. The 18 header
+			// bytes are copied into the new buffer, and the (possibly bigger)
+			// buffer is kept and reused for the following batches
+			if neededSize := 18 + int(batchSize); neededSize > len(buf) {
+				oldSize := len(buf)
+				buf, err = growBuffer(buf, neededSize, 18, maxBufSize)
+				if err != nil {
+					log.Fatalf("[Team-8] upstream: %v", err)
+				}
+				// Team 8: log each time the receive buffer grows
+				log.Printf("[Team 8] from %s: receive buffer grew %d -> %d bytes (batch needs %d)",
+					upstream.Connection.RemoteAddr(), oldSize, len(buf), neededSize)
+
+				// Team 8: check the grown buffer fits the batch and stays
+				// within the max
+				if len(buf) < neededSize || len(buf) > maxBufSize {
+					log.Fatalf("[Team 8] from %s: receive buffer size %d is wrong (batch needs %d, max %d)",
+						upstream.Connection.RemoteAddr(), len(buf), neededSize, maxBufSize)
+				}
+
+				// Team 8: check the 18 header bytes were copied into the new
+				// buffer (decode them again and compare)
+				newBatchSize, _, _ := raw.UnmarshalUint32(buf[2:])
+				newNumRecords, _, _ := raw.UnmarshalUint32(buf[6:])
+				if newBatchSize != batchSize || newNumRecords != numRecords {
+					log.Fatalf("[Team 8] from %s: header changed after grow (size %d -> %d, records %d -> %d)",
+						upstream.Connection.RemoteAddr(),
+						batchSize, newBatchSize, numRecords, newNumRecords)
+				}
+			} else if logBatches {
+				// Team 8: log the batch size when the receive buffer is not changed
+				log.Printf("[Team 8] from %s: received batch %d bytes, %d records (receive buffer %d)",
+					upstream.Connection.RemoteAddr(), batchSize, numRecords, len(buf))
+			}
+
 			// Read actual batch data
 			err = ReadAll(upstream.Connection, buf[18:], uint64(batchSize))
 			if err != nil {
@@ -173,6 +218,13 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 					log.Fatalf("Error decoding batch data: %v", err)
 				}
 				offset += n
+			}
+
+			// Team 8: check the decoder used exactly the batch data that was
+			// read: fewer or more bytes means the batch was cut off or corrupt
+			if offset != 18+int(batchSize) {
+				log.Fatalf("[Team 8] from %s: decoded %d bytes of batch data, header says %d",
+					upstream.Connection.RemoteAddr(), offset-18, batchSize)
 			}
 			// Reset batch metadata
 			receiverBatch.TotalNumBytes = uint64(batchSize)

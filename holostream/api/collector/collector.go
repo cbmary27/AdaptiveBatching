@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"sync"
 	"time"
+	"sync/atomic"
 
 	ta "github.com/CS-551/HoloStream/api/timestampAssigner"
 	"github.com/CS-551/HoloStream/api/tuple"
@@ -110,6 +111,10 @@ type CollectorBase[T tuple.Tuple] struct {
 	// Pointer to the MetricCollector. This is used to update output related
 	// metrics during runtime
 	MetricCollector *metric.MetricCollector
+
+	// Team 8 addition
+	// This is the collector's own batch size and limit in bytes
+	batchSize atomic.Int64
 }
 
 // Constructor called at compile time
@@ -168,6 +173,7 @@ func (c *CollectorBase[T]) SetupCollectorBase(
 	}
 
 	c.Config = config
+	c.batchSize.Store(config.BatchSize) // Start at config value
 	c.Downstreams = downstreams
 	c.MetricCollector = metricCollector
 
