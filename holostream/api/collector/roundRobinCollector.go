@@ -76,6 +76,10 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 	}
 
 	c.startThresholdController(nil)
+
+	// Team 8: busy controller (off unless HOLO_BUSY_CONTROLLER is set), one
+	// size for all channels, decided by the busiest receiver
+	c.startBusyController(false, para.WorkerID)
 }
 
 // Implement Collector interface - consume the resulting record

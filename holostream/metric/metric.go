@@ -67,12 +67,14 @@ type MetricCollector struct {
 	bpTotalNs    atomic.Int64 // time spent blocked on a full output buffer
 	queueTotalNs atomic.Int64 // time batches waited in the output buffer
 	queueBatches atomic.Int64 // number of batches counted in queueTotalNs
-	commTotalNs  atomic.Int64 // receiving side: sender dequeue -> received and decoded (incl. TCP buffers)
-	commBatches  atomic.Int64 // batches counted in commTotalNs
-	// Team 8: sending side: the communication time of this operator's
-	// outgoing links, as reported back by the receivers (back channel)
-	downCommTotalNs atomic.Int64
-	downCommBatches atomic.Int64
+	idleTotalNs  atomic.Int64 // Team 8: time spent waiting for input (all inputs empty), sent back to the senders
+	// Team 8 (comm off): commented out, not removed
+	// commTotalNs  atomic.Int64 // receiving side: sender dequeue -> received and decoded (incl. TCP buffers)
+	// commBatches  atomic.Int64 // batches counted in commTotalNs
+	// // Team 8: sending side: the communication time of this operator's
+	// // outgoing links, as reported back by the receivers (back channel)
+	// downCommTotalNs atomic.Int64
+	// downCommBatches atomic.Int64
 }
 
 func NewMetricCollector(
@@ -275,8 +277,9 @@ func (mc *MetricCollector) UpdateProcessingLatency() {
 // when the batch is deserialized from network and ready for input buffer.
 func (mc *MetricCollector) UpdateCommunicationLatency(duration int64) {
 	mc.latency.UpdateCommunicationTime(duration)
-	mc.commTotalNs.Add(duration) // Team 8
-	mc.commBatches.Add(1)        // Team 8
+	// Team 8 (comm off): commented out, not removed
+	// mc.commTotalNs.Add(duration) // Team 8
+	// mc.commBatches.Add(1)        // Team 8
 }
 
 // Update the input buffer queue time. This method is called when a batch
@@ -306,6 +309,15 @@ func (mc *MetricCollector) UpdateKafkaQueueTime(
 // Increment the idle time - waiting for the input buffer to have data.
 func (mc *MetricCollector) UpdateIdleTime(dur time.Duration) {
 	mc.idleRate.Inc(dur)
+	if dur > 0 {
+		mc.idleTotalNs.Add(int64(dur)) // Team 8: only while actually waiting
+	}
+}
+
+// Team 8: running total of the time this task waited for input. The upstream
+// senders get it back (load report) and use busy = 1 - idle share
+func (mc *MetricCollector) IdleTotalNs() int64 {
+	return mc.idleTotalNs.Load()
 }
 
 // Increment the backpressure time - waiting for the output buffer to have
@@ -326,21 +338,22 @@ func (mc *MetricCollector) ControllerTotals() (bpNs, queueNs, queueBatches int64
 	return mc.bpTotalNs.Load(), mc.queueTotalNs.Load(), mc.queueBatches.Load()
 }
 
-// Team 8: running total of the communication time on the receiving side (sum
-// in ns and number of batches), for the batch size controller
-func (mc *MetricCollector) CommTotals() (commNs, commBatches int64) {
-	return mc.commTotalNs.Load(), mc.commBatches.Load()
-}
-
-// Team 8: add what a receiver reported back for one outgoing link since its
-// previous report (called by the back channel reader in Downstream)
-func (mc *MetricCollector) UpdateDownstreamComm(commNs, commBatches int64) {
-	mc.downCommTotalNs.Add(commNs)
-	mc.downCommBatches.Add(commBatches)
-}
-
-// Team 8: running total of the communication time on the outgoing links (sum
-// in ns and number of batches), for the batch size controller
-func (mc *MetricCollector) DownCommTotals() (commNs, commBatches int64) {
-	return mc.downCommTotalNs.Load(), mc.downCommBatches.Load()
-}
+// Team 8 (comm off): commented out, not removed
+// // Team 8: running total of the communication time on the receiving side (sum
+// // in ns and number of batches), for the batch size controller
+// func (mc *MetricCollector) CommTotals() (commNs, commBatches int64) {
+// 	return mc.commTotalNs.Load(), mc.commBatches.Load()
+// }
+//
+// // Team 8: add what a receiver reported back for one outgoing link since its
+// // previous report (called by the back channel reader in Downstream)
+// func (mc *MetricCollector) UpdateDownstreamComm(commNs, commBatches int64) {
+// 	mc.downCommTotalNs.Add(commNs)
+// 	mc.downCommBatches.Add(commBatches)
+// }
+//
+// // Team 8: running total of the communication time on the outgoing links (sum
+// // in ns and number of batches), for the batch size controller
+// func (mc *MetricCollector) DownCommTotals() (commNs, commBatches int64) {
+// 	return mc.downCommTotalNs.Load(), mc.downCommBatches.Load()
+// }

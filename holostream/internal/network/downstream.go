@@ -34,6 +34,12 @@ type Downstream[T tuple.Tuple] struct {
 
 	// Team 8: batch size of this channel
 	BatchSize atomic.Int64
+
+	// Team 8: the receiver's load, from its load reports. Running totals of
+	// what changed between reports, so a controller can take its own
+	// differences: busy = 1 - RecvIdleNs / RecvElapsedNs over its interval
+	RecvIdleNs    atomic.Int64 // time the receiver task waited for input
+	RecvElapsedNs atomic.Int64 // receiver clock time covered by the reports
 }
 
 // Initialize a downstream struct - including allocate output buffer
@@ -107,8 +113,12 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 		WriteAll(conn, buf)
 	}
 
-	// Team 8: back channel - read the receiver's reports for this link
-	go downstream.readCommReports(conn)
+	// Team 8 (comm off): commented out, not removed
+	// // Team 8: back channel - read the receiver's reports for this link
+	// go downstream.readCommReports(conn)
+
+	// Team 8: read the receiver's load reports for this link
+	go downstream.readLoadReports(conn)
 
 	// TODO: formally define the tcp protocol and specify each feild. Now the
 	// protocol bytes format is hard-coded as described below.
@@ -247,10 +257,23 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 			// Explicitly free the buffer
 			downstream.OutputBuffer = nil
 			// Close the tcp connection and exit the routine
-			// Team 8: only the sending direction. The back channel reader
+			// Team 8 (comm off): commented out, not removed. Without the back
+			// channel reader nothing closes the connection after a half close,
+			// so the original full close is back
+			// // Team 8: only the sending direction. The back channel reader
+			// // keeps reading until the receiver closes, then closes the
+			// // connection: a full close here could reset the receiver while
+			// // it still reads (it would see an error instead of EOF)
+			// if tcpConn, ok := conn.(*net.TCPConn); ok {
+			// 	tcpConn.CloseWrite()
+			// } else {
+			// 	conn.Close()
+			// }
+			// conn.Close() // original HoloStream
+			// Team 8: only the sending direction again: the load report reader
 			// keeps reading until the receiver closes, then closes the
-			// connection: a full close here could reset the receiver while
-			// it still reads (it would see an error instead of EOF)
+			// connection (a full close here could reset the receiver while it
+			// still reads, so it would see an error instead of EOF)
 			if tcpConn, ok := conn.(*net.TCPConn); ok {
 				tcpConn.CloseWrite()
 			} else {
@@ -270,25 +293,50 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 	}
 }
 
-// Team 8: back channel, sending side. Reads the receiver's running totals of
-// this link's communication time and adds what changed since the previous
-// report to the MetricCollector. When the receiver closes (after our
-// termination signal or a scale-down), closes the connection and ends
-func (downstream *Downstream[T]) readCommReports(conn net.Conn) {
-	buf := make([]byte, backChannelMsgSize)
-	var prevNs, prevBatches int64
+// Team 8 (comm off): commented out, not removed
+// // Team 8: back channel, sending side. Reads the receiver's running totals of
+// // this link's communication time and adds what changed since the previous
+// // report to the MetricCollector. When the receiver closes (after our
+// // termination signal or a scale-down), closes the connection and ends
+// func (downstream *Downstream[T]) readCommReports(conn net.Conn) {
+// 	buf := make([]byte, backChannelMsgSize)
+// 	var prevNs, prevBatches int64
+// 	for {
+// 		if err := ReadAll(conn, buf, backChannelMsgSize); err != nil {
+// 			conn.Close()
+// 			return
+// 		}
+// 		commNs, _, _ := raw.UnmarshalInt64(buf)
+// 		commBatches, _, _ := raw.UnmarshalInt64(buf[8:])
+// 		if commBatches > prevBatches && downstream.MetricCollector != nil {
+// 			downstream.MetricCollector.UpdateDownstreamComm(
+// 				commNs-prevNs, commBatches-prevBatches)
+// 		}
+// 		prevNs, prevBatches = commNs, commBatches
+// 	}
+// }
+
+// Team 8: load report, sending side. Reads the receiver's running idle total
+// and clock, and adds what changed since the previous report to this channel
+// (RecvIdleNs, RecvElapsedNs). When the receiver closes (after our termination
+// signal or a scale-down), closes the connection and ends
+func (downstream *Downstream[T]) readLoadReports(conn net.Conn) {
+	buf := make([]byte, loadReportMsgSize)
+	var prevIdle, prevClock int64
+	first := true
 	for {
-		if err := ReadAll(conn, buf, backChannelMsgSize); err != nil {
+		if err := ReadAll(conn, buf, loadReportMsgSize); err != nil {
 			conn.Close()
 			return
 		}
-		commNs, _, _ := raw.UnmarshalInt64(buf)
-		commBatches, _, _ := raw.UnmarshalInt64(buf[8:])
-		if commBatches > prevBatches && downstream.MetricCollector != nil {
-			downstream.MetricCollector.UpdateDownstreamComm(
-				commNs-prevNs, commBatches-prevBatches)
+		idle, _, _ := raw.UnmarshalInt64(buf)
+		clock, _, _ := raw.UnmarshalInt64(buf[8:])
+		// the first report only sets the starting point
+		if !first && clock > prevClock {
+			downstream.RecvIdleNs.Add(idle - prevIdle)
+			downstream.RecvElapsedNs.Add(clock - prevClock)
 		}
-		prevNs, prevBatches = commNs, commBatches
+		prevIdle, prevClock, first = idle, clock, false
 	}
 }
 
