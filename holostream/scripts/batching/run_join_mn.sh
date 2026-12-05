@@ -15,8 +15,6 @@ TRIPPAR=${TRIPPAR:-1}
 PAYMENTPAR=${PAYMENTPAR:-1}
 JOINPAR=${JOINPAR:-2}
 RECONCILEPAR=${RECONCILEPAR:-1}
-ADAPTIVE=${ADAPTIVE:-0}
-[[ "$ADAPTIVE" == 0 || "$ADAPTIVE" == 1 ]] || exit 1
 for p in "$TRIPPAR" "$PAYMENTPAR" "$JOINPAR" "$RECONCILEPAR"; do [[ "$p" =~ ^[1-9][0-9]*$ ]] || exit 1; done
 NODES=${NODES:-}
 STAMP=$(date +%Y%m%d_%H%M%S)_$$
@@ -118,8 +116,6 @@ sed -E \
     -e "s/^(CoordinatorMetricCollectorAddr:[[:space:]]*)[^:]+:/\1$COORD_IP:/" \
     -e 's/^TaskPlacementPolicy:.*/TaskPlacementPolicy: "custom"/' \
     -e 's|^CustomTaskPlacementFile:.*|CustomTaskPlacementFile: "./placement.txt"|' \
-    -e "s/^EnableAdaptiveTimeoutController:.*/EnableAdaptiveTimeoutController: $([[ $ADAPTIVE == 1 ]] && echo true || echo false)/" \
-    -e "s/^EnablePendingBatchTimeout:.*/EnablePendingBatchTimeout: true/" \
     config.yaml > "$LOCAL_RUN/config.yaml"
 cp "$LOCAL_RUN/placement.txt" "$LOCAL_RUN/config.yaml" "$OUT/"
 
@@ -175,14 +171,14 @@ trap cleanup EXIT
 # Record the settings of this run
 {
     echo "phases=$PHASES topic=$TOPIC tasks=${#TASKS[@]}"
-    echo "payment_phases=$PAYMENT_PHASES adaptive=$ADAPTIVE expected=$HOLO_EXPECTED_MATCHES"
+    echo "payment_phases=$PAYMENT_PHASES expected=$HOLO_EXPECTED_MATCHES"
     echo "parallelism trip=$TRIPPAR payment=$PAYMENTPAR join=$JOINPAR reconcile=$RECONCILEPAR"
     echo "coordinator node0=$COORD_IP"
     for n in ${NODE_LIST[@]+"${NODE_LIST[@]}"}; do echo "node $n=$(node_ip "$n")"; done
     echo "placement:"
     sed 's/^/  /' "$LOCAL_RUN/placement.txt"
     env | grep '^HOLO_' | sort
-    grep -E '^(BatchSize|MinBatchSize|MaxBatchSize|BufferSize|PendingBatchTimeoutInterval|StateBackendType|EnableAdaptiveTimeoutController|EnablePendingBatchTimeout):' "$LOCAL_RUN/config.yaml"
+    grep -E '^(BatchSize|MinBatchSize|MaxBatchSize|BufferSize|StateBackendType):' "$LOCAL_RUN/config.yaml"
     echo "clock offsets (chronyc tracking, 'System time'):"
     echo "  node0: $(chronyc tracking 2>/dev/null | grep 'System time' || echo n/a)"
     for n in ${NODE_LIST[@]+"${NODE_LIST[@]}"}; do

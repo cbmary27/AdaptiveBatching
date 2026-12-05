@@ -3,7 +3,6 @@ package collector
 import (
 	"log"
 	"reflect"
-	"time"
 	"unsafe"
 
 	ka "github.com/CS-551/HoloStream/api/keyAssigner"
@@ -86,9 +85,7 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
-		// Team 8: Timeout routine now uses flushExpiredPendingBatches
-		// which flushes only the overdue batches
-		go c.monitorTimerTimeout(c.flushExpiredPendingBatches)
+		go c.monitorTimerTimeout(c.flushAllPendingBatches)
 	}
 
 	// Start the watermark generator routine if it's enabled
@@ -268,47 +265,6 @@ func (c *KeybyCollector[T, K]) flushAllPendingBatches() {
 			c.CurBatches[workerId] = buffer.AllocateOutputBatch[T]()
 		}
 	}
-}
-
-// Team 8: Added flushExpiredPendingBatches
-// Checks the pending batch of each downstream channel separately
-// Only overdue batches are flushed, batches that just started collecting are left alone.
-// Returns the time left until the earliest
-// remaining deadline and whether any non-empty batch is still pending.
-// This is always executed in a synchronized manner
-func (c *KeybyCollector[T, K]) flushExpiredPendingBatches(
-	now time.Time,
-) (time.Duration, bool) {
-
-	var earliest time.Duration
-	hasPending := false
-
-	for workerId, batch := range c.CurBatches {
-
-		if batch.TotalNumRecords == 0 {
-			continue
-		}
-
-		remaining := remainingTimeout(
-			batch.FirstRecordTime,
-			now,
-			c.timeoutFor(workerId),
-		)
-
-		if remaining <= 0 {
-			// Overdue: flush and start a new batch
-			c.Downstreams[workerId].PushToBuffer(batch)
-			c.CurBatches[workerId] = buffer.AllocateOutputBatch[T]()
-			continue
-		}
-
-		if !hasPending || remaining < earliest {
-			earliest = remaining
-		}
-		hasPending = true
-	}
-
-	return earliest, hasPending
 }
 
 // Given worker id, get the target pending batch from CurBatches

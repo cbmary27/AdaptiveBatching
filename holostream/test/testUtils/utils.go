@@ -77,10 +77,8 @@ func DeployJob(
 		workers[i] = worker
 		port = port + 2
 	}
-	// Wait for all workers to register with the coordinator
-	for _, w := range workers {
-		<-w.Registered
-	}
+	// Wait for the workers to be ready
+	time.Sleep(1 * time.Second)
 	log.Println("[E2E] Workers started")
 
 	// Connect to the coordinator API service

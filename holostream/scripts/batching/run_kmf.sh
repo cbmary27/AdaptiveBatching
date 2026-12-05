@@ -47,7 +47,7 @@ nc -z localhost 9092 || {
 }
 
 # These targets must exist in your project's Makefile.
-make -B build_worker build_coordinator build_client build_batching_producer
+make -B build_worker build_coordinator build_client build_mapfilter_producer
 
 # Create a unique topic for this run.
 KAFKA_TOPICS=${KAFKA_TOPICS:-"$HOME/kafka_2.13-3.9.0/bin/kafka-topics.sh"}

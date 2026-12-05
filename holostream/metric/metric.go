@@ -35,9 +35,6 @@ type MetricCollector struct {
 	// Termination signal channel
 	termination chan struct{}
 
-	inputRateUpdates chan float64
-
-	done chan struct{}
 	/********* Metrics *********/
 
 	// Input rate (records/sec)
@@ -86,10 +83,8 @@ func NewMetricCollector(
 		idleRate:         NewPercentage(metricsInterval),
 		backpressureRate: NewPercentage(metricsInterval),
 		// Team-8
-		recordsPerBatch:  NewAverage(),
-		bytesPerBatch:    NewAverage(),
-		inputRateUpdates: make(chan float64, 1),
-		done: make(chan struct{}),
+		recordsPerBatch: NewAverage(),
+		bytesPerBatch:   NewAverage(),
 	}
 }
 
@@ -114,7 +109,6 @@ func (mc *MetricCollector) Run() {
 					err,
 				)
 			}
-			close(mc.done)
 			return
 		default:
 			mc.reportMetrics()
@@ -124,14 +118,6 @@ func (mc *MetricCollector) Run() {
 
 func (mc *MetricCollector) Terminate() {
 	mc.termination <- struct{}{}
-}
-
-func (mc *MetricCollector) InputRateUpdates() <-chan float64 {
-	return mc.inputRateUpdates
-}
-
-func (mc *MetricCollector) Done() <-chan struct{} {
-	return mc.done
 }
 
 func (mc *MetricCollector) connectToMetricCollectorService() {
@@ -166,29 +152,12 @@ func (mc *MetricCollector) reportMetrics() {
 
 func (mc *MetricCollector) collectMetrics() []*pb.MetricData {
 
-	inputRate := mc.inputRate.Get()
-
-	if inputRate > 0 {
-		// Keep the latest sample without blocking metric collection.
-		select {
-		case mc.inputRateUpdates <- inputRate:
-		default:
-			select {
-			case <-mc.inputRateUpdates:
-			default:
-			}
-			select {
-			case mc.inputRateUpdates <- inputRate:
-			default:
-			}
-		}
-	}
 	metrics := []*pb.MetricData{
 		{
 			MetricValue: mc.outputRate.Get(), MetricType: "OutputRate",
 		},
 		{
-			MetricValue: inputRate, MetricType: "InputRate",
+			MetricValue: mc.inputRate.Get(), MetricType: "InputRate",
 		},
 		{
 			MetricValue: mc.latency.OutputBufferQueueTime.Get(), MetricType: "Latency.OutputBufferQueueTime",

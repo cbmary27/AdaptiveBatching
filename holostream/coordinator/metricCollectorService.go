@@ -88,7 +88,6 @@ func (s *MetricCollectorServer) StartMetricCollectorDatabase(
 	if err != nil {
 		log.Fatalf("Error opening database: %v\n", err)
 	}
-	metricDb.SetMaxOpenConns(1)
 	s.metricDb = metricDb
 
 	// Create the metrics table

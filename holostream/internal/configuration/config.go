@@ -45,9 +45,6 @@ type Configuration struct {
 	// Enable pending batch timeout flush
 	EnablePendingBatchTimeout bool `yaml:"EnablePendingBatchTimeout"`
 
-	// Enable adaptive pending batch timeout controller
-	EnableAdaptiveTimeoutController bool `yaml:"EnableAdaptiveTimeoutController"`
-
 	// Collector pending batch timeout flush interval. This is only used when
 	// EnablePendingBatchTimeout is true
 	PendingBatchTimeoutInterval time.Duration `yaml:"PendingBatchTimeoutInterval"`
@@ -176,7 +173,6 @@ func Default() *Configuration {
 		// Debug
 		DebugMode:      false,
 		WatermarkDebug: false,
-		EnableAdaptiveTimeoutController: false,
 	}
 }
 

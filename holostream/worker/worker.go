@@ -40,20 +40,19 @@ type Worker struct {
 
 	// State service
 	StateService *state.StateService
-
-	Registered chan struct{}
 }
 
 func NewWorker(
 	config *configuration.Configuration,
 	df *dataflow.Dataflow,
 ) *Worker {
+
 	return &Worker{
-		Config:       config,
+		Config: config,
+		// Collect user-defined dataflow
 		Dataflow:     df,
 		TaskAssigned: syncflag.NewSyncFlag(),
 		TaskReady:    make(chan struct{}),
-		Registered:   make(chan struct{}),
 		StateService: state.NewStateService(config),
 	}
 }

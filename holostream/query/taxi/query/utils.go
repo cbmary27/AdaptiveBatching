@@ -90,38 +90,6 @@ func TaxiTripSourceForTest() *dataflow.Source[*models.TaxiTrip] {
 	return taxiTripSource
 }
 
-// Team 8: sample trips repeated with shifted timestamps, for a higher input
-const (
-	REPEAT_COPIES = 1200
-	//timestamps of the data in the repeated copies are shifted, to avoid duplicates
-	REPEAT_SHIFT = 1600
-	//sleep after this many copies
-	COPIES_PER_SLEEP  = 10
-	REPEAT_SLEEP_TIME = 60 * time.Millisecond
-)
-
-func TaxiTripRepeatedSourceForTest() *dataflow.Source[*models.TaxiTrip] {
-	return dataflow.NewSource[*models.TaxiTrip](
-		"source",
-		func(co collector.Collector) {
-			for rep := 0; rep < REPEAT_COPIES; rep++ {
-				for _, event := range SampleInput {
-					e := event
-					e.V6 += int64(rep) * REPEAT_SHIFT
-					e.V7 += int64(rep) * REPEAT_SHIFT
-					co.Emit(&e)
-				}
-				if (rep+1)%COPIES_PER_SLEEP == 0 {
-					time.Sleep(REPEAT_SLEEP_TIME)
-				}
-			}
-		},
-	)
-}
-
-// Source used by CreateTaxiDataFlow, tests can swap it
-var taxiSource = TaxiTripFileSource
-
 // Sink for test
 func SinkForTest() *dataflow.Sink[*tuple.Tuple4[int64, int64, int64, int64]] {
 	sink := dataflow.NewSink(

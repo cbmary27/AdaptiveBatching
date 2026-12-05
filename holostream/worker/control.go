@@ -4,7 +4,6 @@ import (
 	"context"
 	"log"
 
-	"github.com/CS-551/HoloStream/api/controller"
 	pb "github.com/CS-551/HoloStream/internal/grpc"
 	"github.com/CS-551/HoloStream/internal/keyby"
 	"github.com/CS-551/HoloStream/internal/utils"
@@ -127,9 +126,6 @@ func (w *Worker) HandleTaskAssignment(
 		)
 	}
 
-	// Initialize the assigned task
-	w.AssignedTask.Setup(para)
-
 	log.Printf(
 		"Worker %d:%s (WorkerId:DataPlanePort) received task [%s]\n",
 		w.WorkerId,
@@ -137,32 +133,9 @@ func (w *Worker) HandleTaskAssignment(
 		taskAssignment.TaskId,
 	)
 
-	if w.Config.EnableAdaptiveTimeoutController && !w.AssignedTask.IsSource() {
-		collector := w.AssignedTask.GetCollector()
-		metricCollector := w.AssignedTask.GetMetricCollector()
+	// Initialize the assigned task
+	w.AssignedTask.Setup(para)
 
-		if collector != nil && metricCollector != nil {
-			ctx, cancel := context.WithCancel(context.Background())
-
-			timeoutController, err := controller.NewTimeoutController(
-				collector,
-				100,
-				w.Config.MinPendingBatchTimeout,
-				w.Config.MaxPendingBatchTimeout,
-			)
-			if err != nil {
-				cancel()
-				log.Printf("Failed to create timeout controller: %v", err)
-			} else {
-				go timeoutController.Run(ctx, metricCollector.InputRateUpdates())
-
-				go func() {
-					<-metricCollector.Done()
-					cancel()
-				}()
-			}
-		}
-	}
 	// [stop-and-restart] During stop-and-restart state migration, we could have
 	// fetched the in-memory task metadata (stored in worker memory) from the
 	// remote worker. During task initialization, we should load the fetched
@@ -347,5 +320,4 @@ func (w *Worker) WaitRegistrationAck(ackMsg string) {
 		"[info] Worker ID assigned by Coordinator: %d\n",
 		registrationResponse.RegistrationResponseMsg.WorkerId,
 	)
-	close(w.Registered)
 }
