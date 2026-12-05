@@ -29,6 +29,7 @@ func DefaultDataflow() *dataflow.Dataflow {
 		return taxiPipeline.TaxiDataflow()
 	}
 
+	// Team 8: HOLO_QUERY=keyby (or unset) is the keyby baseline
 	log.Println("[Job INFO] run keyby baseline dataflow")
 	return staticBatchingBenchmarks.Keyby_Baseline_Query()
 }

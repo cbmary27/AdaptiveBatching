@@ -3,7 +3,7 @@ PROTO_DIR := ./internal/grpc
 PROTO_FILES := $(wildcard $(PROTO_DIR)/*.proto)
 
 # Build binaries
-build: build_worker build_coordinator build_client build_kafka_producer build_baseline_producer build_spike_producer build_batching_producer
+build: build_worker build_coordinator build_client build_kafka_producer build_baseline_producer build_spike_producer build_batching_producer build_taxi_producer build_bench_producer
 
 build_worker: cmd/worker/worker.go
 	go build -o ./bin/worker cmd/worker/worker.go
@@ -26,8 +26,16 @@ build_spike_producer: batchExperiments/staticBatchingBenchmarks/spike_Load/spike
 build_batching_producer: batchExperiments/mapFilterPipeline/producer/producer.go
 	go build -o ./bin/batchingProducer ./batchExperiments/mapFilterPipeline/producer
 
+# Team 8: name used by scripts/batching/run_kmf.sh
+build_mapfilter_producer: build_batching_producer
+
 build_taxi_producer: batchExperiments/taxiPipeline/producer/producer.go
 	go build -o ./bin/taxiProducer ./batchExperiments/taxiPipeline/producer
+
+# Team 8: one producer with load phases for every benchmark pipeline
+# (used by scripts/experiments/)
+build_bench_producer: cmd/benchProducer/benchProducer.go
+	go build -o ./bin/benchProducer ./cmd/benchProducer
 
 # Build gRPC
 pb: $(PROTO_FILES)

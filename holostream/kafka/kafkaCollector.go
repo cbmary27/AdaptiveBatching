@@ -141,8 +141,9 @@ func getLocalPrivateIP() string {
 			}
 		}
 	}
-	log.Fatalln("No private ip found for producer")
-	return ""
+	// Team 8: only used in the log line above, so not fatal (WSL2 and
+	// some laptops have 172.x or other addresses)
+	return "unknown-ip"
 }
 
 /******************************************************************************

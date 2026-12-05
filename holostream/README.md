@@ -1,6 +1,22 @@
 * For artificial delay experiments, refer to [`chris-work`](https://github.com/CS-551/Fall26-Team-8/tree/chris-work) branch
 
-## How to run the pipeline on CloudLab
+## Running experiments (static baseline vs a batch size policy)
+
+One command runs a full, repeatable comparison on any of our benchmark
+pipelines (`keyby`, `mapfilter`, `taxi`), on one machine or on CloudLab:
+
+```bash
+scripts/experiments/bench.py list
+scripts/experiments/bench.py run --pipeline taxi --policy batchtarget --nodes "node1 node2 node3"
+```
+
+It finds each policy's maximum sustainable input rate (always next to static
+batching, 3 repetitions each), then compares latency at 70% of the static
+capacity, and writes tables and figures to `results/experiments/<name>/`.
+Setup, options, CloudLab use and how to add a pipeline or policy:
+[`scripts/experiments/README.md`](scripts/experiments/README.md).
+
+## How to run the pipeline on CloudLab (by hand)
 
 The steps are the same for every pipeline. The few values that differ (placement file, topic variable, producer, number of workers) are in the **Pipeline reference** below; the steps point to it with a **Note**.
 

@@ -1,9 +1,7 @@
 package staticBatchingBenchmarks
 
 import (
-	"log"
 	"os"
-	"sort"
 	"time"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
@@ -11,6 +9,8 @@ import (
 	"github.com/CS-551/HoloStream/api/stateClient/stateType"
 	"github.com/CS-551/HoloStream/api/tuple"
 	kk "github.com/CS-551/HoloStream/kafka"
+
+	"github.com/CS-551/HoloStream/batchExperiments/benchkit"
 )
 
 // Record format shared with the producer:
@@ -33,8 +33,13 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 
 	df := dataflow.NewDataflow()
 
-	// Topic is set per run so every case starts with a fresh topic
-	topic := os.Getenv("TOPIC")
+	// Topic is set per run so every case starts with a fresh topic.
+	// Team 8: HOLO_KAFKA_TOPIC like the other pipelines (the multi-node
+	// scripts pass only HOLO_* variables to the workers); TOPIC still works
+	topic := os.Getenv("HOLO_KAFKA_TOPIC")
+	if topic == "" {
+		topic = os.Getenv("TOPIC")
+	}
 	if topic == "" {
 		topic = BASELINE_DEFAULT_TOPIC
 	}
@@ -95,17 +100,10 @@ func Keyby_Baseline_Query() *dataflow.Dataflow {
 	dataflow.AddOperator(df, worker)
 
 	// Define Sink - end-to-end latency and record count, logged every second
-	var latencies []int64
-	var total int64
-	lastPrint := time.Now()
+	// (Team 8: shared latency log, see batchExperiments/benchkit)
+	lat := benchkit.NewLatencySink()
 	sink := dataflow.NewSink("sink", func(in *BaselineRecord) {
-		latencies = append(latencies, time.Now().UnixNano()-in.V1)
-		total++
-		if time.Since(lastPrint) >= time.Second {
-			logLatency(latencies, total)
-			latencies = latencies[:0]
-			lastPrint = time.Now()
-		}
+		lat.Observe(in.V1)
 	})
 	sink.SetParallelism(1)
 	dataflow.AddOperator(df, sink)
@@ -122,19 +120,4 @@ func baselineBusyWait(d time.Duration) {
 	end := time.Now().Add(d)
 	for time.Now().Before(end) {
 	}
-}
-
-// Log format: [SINK] unix_ms,count_in_window,total,p50_ms,p99_ms,max_ms
-func logLatency(lat []int64, total int64) {
-	if len(lat) == 0 {
-		return
-	}
-	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
-	p := func(q float64) float64 {
-		return float64(lat[int(q*float64(len(lat)-1))]) / 1e6
-	}
-	log.Printf(
-		"[SINK] %d,%d,%d,%.2f,%.2f,%.2f\n",
-		time.Now().UnixMilli(), len(lat), total, p(0.50), p(0.99), p(1.0),
-	)
 }

@@ -1,9 +1,9 @@
 package mapFilterPipeline
 
 import (
-	"log"
-	"sort"
 	"time"
+
+	"github.com/CS-551/HoloStream/batchExperiments/benchkit"
 )
 
 // Busy-wait: simulates CPU work per record (Sleep is far too coarse)
@@ -13,35 +13,16 @@ func spin(d time.Duration) {
 	}
 }
 
-// Sink that logs end-to-end latency (now - creation time in V1) once a second:
+// Sink that logs end-to-end latency (now - creation time in V1) once a second,
+// with the latency log shared by every benchmark (batchExperiments/benchkit):
 //
 //	[SINK] unix_ms,count_in_window,total,p50_ms,p99_ms,max_ms
+//	[SINKHIST] unix_ms bucket:count,...
 //
 // The sink has parallelism 1, so the closure state needs no lock.
 func newLatencySink() func(in *Record) {
-	var lat []int64
-	var total int64
-	last := time.Now()
-
+	lat := benchkit.NewLatencySink()
 	return func(in *Record) {
-		lat = append(lat, time.Now().UnixNano()-in.V1)
-		total++
-		if time.Since(last) >= time.Second {
-			logSinkLatency(lat, total)
-			lat = lat[:0]
-			last = time.Now()
-		}
+		lat.Observe(in.V1)
 	}
-}
-
-func logSinkLatency(lat []int64, total int64) {
-	if len(lat) == 0 {
-		return
-	}
-	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
-	q := func(p float64) float64 {
-		return float64(lat[int(p*float64(len(lat)-1))]) / 1e6
-	}
-	log.Printf("[SINK] %d,%d,%d,%.2f,%.2f,%.2f\n",
-		time.Now().UnixMilli(), len(lat), total, q(0.50), q(0.99), q(1.0))
 }
