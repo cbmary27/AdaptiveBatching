@@ -10,12 +10,12 @@ REPO=$(pwd)
 
 PHASES=${PHASES:-"10000:60s"}
 LABEL=${LABEL:-join_mn}
-PAYMENT_PHASES=${PAYMENT_PHASES:-$PHASES}
+LOCATION_PHASES=${LOCATION_PHASES:-$PHASES}
 TRIPPAR=${TRIPPAR:-1}
-PAYMENTPAR=${PAYMENTPAR:-1}
+LOCATIONPAR=${LOCATIONPAR:-1}
 JOINPAR=${JOINPAR:-2}
 RECONCILEPAR=${RECONCILEPAR:-1}
-for p in "$TRIPPAR" "$PAYMENTPAR" "$JOINPAR" "$RECONCILEPAR"; do [[ "$p" =~ ^[1-9][0-9]*$ ]] || exit 1; done
+for p in "$TRIPPAR" "$LOCATIONPAR" "$JOINPAR" "$RECONCILEPAR"; do [[ "$p" =~ ^[1-9][0-9]*$ ]] || exit 1; done
 NODES=${NODES:-}
 STAMP=$(date +%Y%m%d_%H%M%S)_$$
 TOPIC="${TOPIC:-join-$STAMP}"
@@ -55,7 +55,7 @@ done
 
 # Placement: one task per worker. kafkaSource and sink here, the rest round robin
 TASKS=() # "operator ip"
-TASKS+=("tripSource $COORD_IP" "paymentSource $COORD_IP")
+TASKS+=("tripSource $COORD_IP" "locationSource $COORD_IP")
 next=0
 add_tasks() { # operator count
     local i
@@ -68,8 +68,10 @@ add_tasks() { # operator count
         next=$((next + 1))
     done
 }
+add_tasks parseTrips "$TRIPPAR"
+add_tasks parseLocations "$LOCATIONPAR"
 add_tasks validateTrips "$TRIPPAR"
-add_tasks validatePayments "$PAYMENTPAR"
+add_tasks validateLocations "$LOCATIONPAR"
 add_tasks join "$JOINPAR"
 add_tasks reconcile "$RECONCILEPAR"
 TASKS+=("sink $COORD_IP")
@@ -97,7 +99,7 @@ if command -v kafka-topics.sh >/dev/null 2>&1; then
     KAFKA_TOPICS=kafka-topics.sh
 fi
 if [[ -x "$KAFKA_TOPICS" ]] || command -v "$KAFKA_TOPICS" >/dev/null 2>&1; then
-    for side in trips payments; do
+    for side in trips locations; do
         "$KAFKA_TOPICS" --bootstrap-server localhost:9092 --create --if-not-exists --topic "$TOPIC-$side" --partitions 1 --config message.timestamp.type=LogAppendTime >> "$OUT/topic.log" 2>&1
     done
 else
@@ -127,11 +129,11 @@ done
 
 # The HOLO_* variables every worker gets
 export HOLO_QUERY=join
-export HOLO_TRIP_TOPIC="$TOPIC-trips" HOLO_PAYMENT_TOPIC="$TOPIC-payments"
-export HOLO_TRIP_PAR="$TRIPPAR" HOLO_PAYMENT_PAR="$PAYMENTPAR" HOLO_JOIN_PAR="$JOINPAR" HOLO_RECONCILE_PAR="$RECONCILEPAR"
+export HOLO_TRIP_TOPIC="$TOPIC-trips" HOLO_LOCATION_TOPIC="$TOPIC-locations"
+export HOLO_TRIP_PAR="$TRIPPAR" HOLO_LOCATION_PAR="$LOCATIONPAR" HOLO_JOIN_PAR="$JOINPAR" HOLO_RECONCILE_PAR="$RECONCILEPAR"
 export HOLO_JOIN_CHECK=${HOLO_JOIN_CHECK:-0}
 # Match count is the smaller of the two deterministic sequence lengths.
-export HOLO_EXPECTED_MATCHES=$(python3 - "$PHASES" "$PAYMENT_PHASES" <<'ENDPY'
+export HOLO_EXPECTED_MATCHES=$(PYTHONPATH="$REPO/scripts/batching" python3 - "$PHASES" "$LOCATION_PHASES" "$REPO/query/taxi/tripData/taxi_trips.csv" <<'ENDPY'
 import sys,re,math
 units={'ns':1e-9,'us':1e-6,'µs':1e-6,'ms':.001,'s':1,'m':60,'h':3600}
 def count(phases):
@@ -142,7 +144,8 @@ def count(phases):
         if ''.join(a+b for a,b in parts)!=duration: raise ValueError(duration)
         total+=math.floor(float(rate)*sum(float(a)*units[b] for a,b in parts)+.5)
     return total
-print(min(map(count,sys.argv[1:])))
+from taxi_expected import expected
+print(expected(sys.argv[3],min(map(count,sys.argv[1:3])))[0])
 ENDPY
 )
 HOLO_ENV=$(env | grep '^HOLO_' | sort | tr '\n' ' ')
@@ -171,8 +174,8 @@ trap cleanup EXIT
 # Record the settings of this run
 {
     echo "phases=$PHASES topic=$TOPIC tasks=${#TASKS[@]}"
-    echo "payment_phases=$PAYMENT_PHASES expected=$HOLO_EXPECTED_MATCHES"
-    echo "parallelism trip=$TRIPPAR payment=$PAYMENTPAR join=$JOINPAR reconcile=$RECONCILEPAR"
+    echo "location_phases=$LOCATION_PHASES expected=$HOLO_EXPECTED_MATCHES"
+    echo "parallelism trip=$TRIPPAR location=$LOCATIONPAR join=$JOINPAR reconcile=$RECONCILEPAR"
     echo "coordinator node0=$COORD_IP"
     for n in ${NODE_LIST[@]+"${NODE_LIST[@]}"}; do echo "node $n=$(node_ip "$n")"; done
     echo "placement:"
@@ -210,15 +213,15 @@ sleep 4
 
 START_NS=$(python3 -c 'import time; print(time.time_ns()+5_000_000_000)')
 echo "producer_start_ns=$START_NS" >> "$OUT/settings.txt"
-./bin/joinProducer -topic "$HOLO_TRIP_TOPIC" -side trip -phases "$PHASES" -start-ns "$START_NS" > "$OUT/producer_trip.log" 2>&1 &
+./bin/joinProducer -topic "$HOLO_TRIP_TOPIC" -side trip -phases "$PHASES" -start-ns "$START_NS" -file "$REPO/query/taxi/tripData/taxi_trips.csv" > "$OUT/producer_trip.log" 2>&1 &
 TRIP_PID=$!
-./bin/joinProducer -topic "$HOLO_PAYMENT_TOPIC" -side payment -phases "$PAYMENT_PHASES" -start-ns "$START_NS" > "$OUT/producer_payment.log" 2>&1 &
-PAYMENT_PID=$!
-echo "Running trip=$PHASES payment=$PAYMENT_PHASES tasks=${#TASKS[@]} on node0 $NODES"
+./bin/joinProducer -topic "$HOLO_LOCATION_TOPIC" -side location -phases "$LOCATION_PHASES" -start-ns "$START_NS" -file "$REPO/query/taxi/tripData/taxi_trips.csv" > "$OUT/producer_location.log" 2>&1 &
+LOCATION_PID=$!
+echo "Running trip=$PHASES location=$LOCATION_PHASES tasks=${#TASKS[@]} on node0 $NODES"
 echo "Output directory: $OUT"
 status=0
 wait "$TRIP_PID" || status=1
-wait "$PAYMENT_PID" || status=1
+wait "$LOCATION_PID" || status=1
 [[ $status == 0 ]] || { echo "Producer failed; inspect $OUT"; exit 1; }
 
 echo "Producer done; draining for ${DRAIN_SECS:-20}s ..."
@@ -248,4 +251,4 @@ echo "Sink lines: $(wc -l < "$OUT/sink.csv") -> $OUT/sink.csv"
 
 sed -n 's/.*\[JOIN_LATENCY\] //p' "$OUT"/worker_*.log > "$OUT/join_latency.csv"
 sed -n 's/.*\[CHECK\] //p' "$OUT"/worker_*.log > "$OUT/check.log"
-python3 "$REPO/scripts/batching/check_join.py" "$OUT"
+python3 "$REPO/scripts/batching/check_join.py" "$OUT" "$REPO/query/taxi/tripData/taxi_trips.csv"

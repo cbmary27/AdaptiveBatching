@@ -14,33 +14,36 @@ type capture struct {
 
 func (c *capture) Emit(t tuple.Tuple) { c.records = append(c.records, t.(*Joined)) }
 func TestMatchBothOrders(t *testing.T) {
+	tr := parseTrip(&Record{V1: 100, V2: 1, V3: "2013-01-01 00:00:09,2013-01-01 00:00:36,1,26,0.1"})
+	loc := parseLocation(&Record{V1: 200, V2: 1, V3: "-73.99221,40.725124,-73.991646,40.726658"})
+	if !validTrip(tr) || !validLocation(loc) {
+		t.Fatal("valid dataset row rejected")
+	}
 	for _, reverse := range []bool{false, true} {
-		ts, ps := &stateType.ValueState[*Record]{StateTypeBase: &stateType.StateTypeBase[*Record]{}}, &stateType.ValueState[*Record]{StateTypeBase: &stateType.StateTypeBase[*Record]{}}
-		d, s := TripValues(105)
-		tr := &Record{V1: 100, V2: 105, V3: d, V4: s}
-		pay := &Record{V1: 200, V2: 105, V3: PaymentValue(105), V4: 1}
+		ts := &TripState{StateTypeBase: &stateType.StateTypeBase[*Trip]{}}
+		ls := &LocationState{StateTypeBase: &stateType.StateTypeBase[*Location]{}}
 		c := &capture{}
 		if reverse {
-			onPayment(pay, ts, ps, c)
+			onLocation(loc, ts, ls, c)
 		} else {
-			onTrip(tr, ts, ps, c)
+			onTrip(tr, ts, ls, c)
 		}
 		if len(c.records) != 0 {
 			t.Fatal("premature match")
 		}
 		if reverse {
-			onTrip(tr, ts, ps, c)
+			onTrip(tr, ts, ls, c)
 		} else {
-			onPayment(pay, ts, ps, c)
+			onLocation(loc, ts, ls, c)
 		}
-		onTrip(tr, ts, ps, c)
-		onPayment(pay, ts, ps, c)
+		onTrip(tr, ts, ls, c)
+		onLocation(loc, ts, ls, c)
 		if len(c.records) != 1 {
-			t.Fatalf("want one match, got %d", len(c.records))
+			t.Fatal("expected one match")
 		}
 		r := reconcile(c.records[0])
-		if r.V1 != 100 || r.V5 != 200 || r.V2 != 105 || r.V7 != 105 {
-			t.Fatalf("bad match: %+v", r)
+		if r.V1 != 100 || r.V8 != 200 || r.V2 != 1 || r.V4 <= 0 || r.V6 <= 0 {
+			t.Fatal(r)
 		}
 	}
 }
