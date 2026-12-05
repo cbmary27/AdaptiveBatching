@@ -1,0 +1,21 @@
+# Taxi trip/payment reconciliation benchmark
+
+Two independent Kafka streams with deterministic synthetic records. Each trip ID is unique within each stream. Trip fields: creation ns, ID, distance in tenths of a mile, duration seconds. Payment fields: creation ns, ID, paid cents, method (1–3). Filters reject invalid records. Both inputs are keyed by ID into the existing incremental NewJoin. Each side stores its first record; the second arrival emits exactly one match. Reconcile computes paid minus expected fare in cents. State retains both records for duplicate suppression; memory/disk usage grows with distinct IDs, including unmatched IDs. No window or expiry; use fresh run directories and bounded durations. This is not an SQL many-to-many join.
+
+Default 8 workers: two sources and sink on node0; two filters, two join tasks and one reconciliation task round robin across remote nodes. Single node uses the same placement generator. Both sources have one Kafka partition. `TRIPPAR`, `PAYMENTPAR`, `JOINPAR`, `RECONCILEPAR` control processing parallelism. `PHASES` and `PAYMENT_PHASES` independently specify per-stream rate:duration (positive rates). Total offered input is their sum. Producers share a scheduled start; actual timestamps are recorded on emission. Expected matches = min(emitted trip count, emitted payment count), because both IDs start at zero. Unequal rates change unmatched fraction and arrival skew; key distribution is sequential, not configurable skew. All generated records pass validation.
+
+From holostream, with Kafka running and Go 1.25.6 on PATH:
+
+```
+go test ./batchExperiments/joinPipeline
+make build_worker build_coordinator build_client build_join_producer
+HOLO_JOIN_CHECK=1 PHASES=100:10s DRAIN_SECS=30 bash scripts/batching/run_join.sh
+NODES="node1 node2 node3 node4" HOLO_JOIN_CHECK=1 PHASES=100:10s DRAIN_SECS=30 bash scripts/batching/run_join_mn.sh
+NODES="node1 node2 node3 node4" ADAPTIVE=0 PHASES="10000:120s,20000:60s" DRAIN_SECS=30 LABEL=join_baseline bash scripts/batching/run_join_mn.sh
+```
+
+Use ssh -A to node0. Exclusive use of HoloStream ports is required. Scripts copy binaries/config into fresh ~/mn_join run directories; original config is unchanged. ADAPTIVE=1 changes only EnableAdaptiveTimeoutController in generated config (pending timeout enabled in both). Do not confuse HOLO_CONTROLLER with this timeout flag. Keep all other settings identical for comparisons. Start with low rates; find sustainable capacity by constant-rate sweeps and check backlog/drain and achieved input/output. Healthy load is 70–80% of measured capacity, not an assumed rate. Run repeated comparisons.
+
+Results: logs/<label>_<timestamp>_<pid>/ contains producer logs per side, worker logs, config, placement, settings, sink.csv, join_latency.csv, check.log, SQLite snapshot. sink.csv: unix_ms, count in reporting interval (divide by actual interval for records/s), cumulative count, p50/p99/max ms since older input creation. join_latency.csv: unix_ms, p99 ms since newer input creation, p99 input creation skew ms, p99 ms since join emission. These are separate distributions, not additive percentiles; newer-input latency still includes Kafka, batching and join scheduling. The sink logs on arrivals, plus final expected match; no periodic idle samples. Checker compares count, checksum and deterministic values; HOLO_JOIN_CHECK=1 additionally tracks exact IDs (memory grows; use for correctness runs). Expected count is computed from scheduled phases; producer emitted counts are checked separately. Kafka producer's existing Flush does not check remaining delivery count, so sink correctness is essential.
+
+Existing metric DB uses operator_id, timestamp, metric_type, metric_value. Latency.* values are nanoseconds (per batch except KafkaQueueTime per sampled record); divide by 1e6 for ms. InputRate/OutputRate are records/s, Batch.BytesPerBatch bytes, Batch.RecordsPerBatch records, IdleRate/BackpressureRate fractions. Negative sentinel samples should be excluded; negative communication times can reflect clock skew. No buffer occupancy metric is provided. Controller logs, if enabled by existing code, remain in worker logs. No new framework instrumentation.

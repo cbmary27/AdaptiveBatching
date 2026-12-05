@@ -28,14 +28,11 @@ OUT="logs/${LABEL}_$STAMP"
 
 mkdir -p "$OUT" ./bin
 
-nc -z localhost 9092 || {
-    echo "Kafka is not running on localhost:9092"
-    exit 1
-}
+bash scripts/kafka/deployKafkaNode.sh local
 
 make -B build_worker build_coordinator build_client build_taxi_producer
 
-KAFKA_TOPICS=${KAFKA_TOPICS:-"$HOME/kafka_2.13-3.9.0/bin/kafka-topics.sh"}
+KAFKA_TOPICS=${KAFKA_TOPICS:-"${KAFKA_HOME:-$HOME/kafka_2.13-3.9.0}/bin/kafka-topics.sh"}
 if command -v kafka-topics.sh >/dev/null 2>&1; then
     KAFKA_TOPICS=kafka-topics.sh
 fi

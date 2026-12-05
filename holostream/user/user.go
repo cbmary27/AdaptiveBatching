@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/CS-551/HoloStream/api/dataflow"
+	"github.com/CS-551/HoloStream/batchExperiments/joinPipeline"
 	batching "github.com/CS-551/HoloStream/batchExperiments/mapFilterPipeline"
 	"github.com/CS-551/HoloStream/batchExperiments/staticBatchingBenchmarks"
 	"github.com/CS-551/HoloStream/batchExperiments/taxiPipeline"
@@ -16,6 +17,10 @@ import (
 
 // Default dataflow
 func DefaultDataflow() *dataflow.Dataflow {
+
+	if os.Getenv("HOLO_QUERY") == "join" {
+		return joinPipeline.JoinDataflow()
+	}
 
 	// HOLO_QUERY picks which pipeline to run
 	if os.Getenv("HOLO_QUERY") == "kafka-map-filter" {

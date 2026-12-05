@@ -44,3 +44,6 @@ clean:
 
 clean_pb:
 	rm -rf ./internal/controlplane/*.pb.go
+.PHONY: build_join_producer
+build_join_producer:
+	go build -o ./bin/joinProducer ./batchExperiments/joinPipeline/producer

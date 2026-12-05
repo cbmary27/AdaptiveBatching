@@ -22,6 +22,9 @@
 # is not changed. The logs of all nodes end up in logs/<label>_<time>/
 
 set -euo pipefail
+resolve_ipv4() {
+    python3 -c 'import socket,sys; print(socket.gethostbyname(sys.argv[1]))' "$1"
+}
 
 cd "$(dirname "$0")/../.."
 REPO=$(pwd)
@@ -48,23 +51,21 @@ SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout
 
 mkdir -p "$OUT" ./bin
 
-nc -z localhost 9092 || {
-    echo "Kafka is not running on localhost:9092"
-    exit 1
-}
-
-# This node's address on the experiment network (the coordinator's address)
-COORD_IP=${COORD_IP:-$(getent hosts node0 | awk '{print $1; exit}')}
-[[ -n "$COORD_IP" ]] || {
-    echo "Cannot resolve node0; set COORD_IP"
-    exit 1
-}
+if [[ -z "$NODES" ]]; then
+    COORD_IP=${COORD_IP:-127.0.0.1}
+    bash scripts/kafka/deployKafkaNode.sh local
+else
+    COORD_IP=${COORD_IP:-$(resolve_ipv4 node0 2>/dev/null || true)}
+    [[ -n "$COORD_IP" ]] || { echo 'Cannot resolve node0; set COORD_IP'; exit 1; }
+    COORD_IP="$COORD_IP" bash scripts/kafka/deployKafkaNode.sh cloudlab
+fi
 
 # Resolve the nodes and check ssh before starting anything
-declare -A NODE_IP
 NODE_LIST=($NODES)
-for n in "${NODE_LIST[@]}"; do
-    ip=$(getent hosts "$n" | awk '{print $1; exit}')
+NODE_IP=()
+node_count=0
+for n in ${NODE_LIST[@]+"${NODE_LIST[@]}"}; do
+    ip=$(resolve_ipv4 "$n" 2>/dev/null || true)
     [[ -n "$ip" ]] || {
         echo "Cannot resolve $n"
         exit 1
@@ -73,7 +74,8 @@ for n in "${NODE_LIST[@]}"; do
         echo "ssh to $n failed (host key? agent forwarding: ssh -A to node0)"
         exit 1
     }
-    NODE_IP[$n]=$ip
+    NODE_IP[$node_count]=$ip
+    node_count=$((node_count + 1))
 done
 
 # Placement: one task per worker. kafkaSource and sink here, the rest round robin
@@ -83,8 +85,7 @@ next=0
 add_tasks() { # operator count
     local i
     for ((i = 0; i < $2; i++)); do
-        local n=${NODE_LIST[$((next % ${#NODE_LIST[@]}))]}
-        TASKS+=("$1 ${NODE_IP[$n]}")
+        TASKS+=("$1 ${NODE_IP[$((next % node_count))]}")
         next=$((next + 1))
     done
 }
@@ -95,15 +96,24 @@ add_tasks routeStats "$STATSPAR"
 TASKS+=("sink $COORD_IP")
 
 # Workers per IP
-declare -A WORKERS
-for t in "${TASKS[@]}"; do
-    ip=${t#* }
-    WORKERS[$ip]=$((${WORKERS[$ip]:-0} + 1))
-done
+worker_count() {
+    local t count=0
+    for t in "${TASKS[@]}"; do
+        if [[ "${t#* }" == "$1" ]]; then count=$((count + 1)); fi
+    done
+    echo "$count"
+}
+node_ip() {
+    local j
+    for ((j=0; j<node_count; j++)); do
+        if [[ "${NODE_LIST[$j]}" == "$1" ]]; then echo "${NODE_IP[$j]}"; return; fi
+    done
+    return 1
+}
 
 make -B build_worker build_coordinator build_client build_taxi_producer
 
-KAFKA_TOPICS=${KAFKA_TOPICS:-"$HOME/kafka_2.13-3.9.0/bin/kafka-topics.sh"}
+KAFKA_TOPICS=${KAFKA_TOPICS:-"${KAFKA_HOME:-$HOME/kafka_2.13-3.9.0}/bin/kafka-topics.sh"}
 if command -v kafka-topics.sh >/dev/null 2>&1; then
     KAFKA_TOPICS=kafka-topics.sh
 fi
@@ -164,7 +174,7 @@ sleep 1
     echo "phases=$PHASES topic=$TOPIC tasks=${#TASKS[@]}"
     echo "parallelism parse=$PARSEPAR clean=$CLEANPAR tripMetrics=$METRICSPAR stats=$STATSPAR"
     echo "coordinator node0=$COORD_IP"
-    for n in "${NODE_LIST[@]}"; do echo "node $n=${NODE_IP[$n]}"; done
+    for n in "${NODE_LIST[@]}"; do echo "node $n=$(node_ip "$n")"; done
     echo "placement:"
     sed 's/^/  /' "$LOCAL_RUN/placement.txt"
     env | grep '^HOLO_' | sort
@@ -182,14 +192,14 @@ cd "$LOCAL_RUN"
 sleep 2
 
 # Workers here
-for ((i = 0; i < ${WORKERS[$COORD_IP]:-0}; i++)); do
+for ((i = 0; i < $(worker_count "$COORD_IP"); i++)); do
     ./bin/worker $((8900 + 2 * i)) $((8901 + 2 * i)) > "$OUT/worker_node0_$i.log" 2>&1 &
 done
 
 # Workers on the other nodes (nohup in a subshell, so ssh returns at once)
 for n in "${NODE_LIST[@]}"; do
-    ip=${NODE_IP[$n]}
-    for ((i = 0; i < ${WORKERS[$ip]:-0}; i++)); do
+    ip=$(node_ip "$n")
+    for ((i = 0; i < $(worker_count "$ip"); i++)); do
         ssh "${SSH_OPTS[@]}" -n "$n" \
             "cd ~/$RUN && (env $HOLO_ENV nohup ./bin/worker $((8900 + 2 * i)) $((8901 + 2 * i)) > worker_${n}_$i.log 2>&1 < /dev/null &)"
     done
@@ -213,7 +223,7 @@ sleep "${DRAIN_SECS:-20}"
 pgrep -x coordinator >/dev/null || echo "NOTE: coordinator not running at end (check logs)"
 for n in "${NODE_LIST[@]}"; do
     running=$(ssh "${SSH_OPTS[@]}" -n "$n" "pgrep -xc worker" || true)
-    expected=${WORKERS[${NODE_IP[$n]}]:-0}
+    expected=$(worker_count "$(node_ip "$n")")
     [[ "$running" == "$expected" ]] || echo "NOTE: $n has ${running:-0} of $expected workers running at end"
 done
 
