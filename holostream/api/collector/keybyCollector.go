@@ -109,6 +109,10 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 	}) // Team 8: Oz's batch target controller (HOLO_CONTROLLER=batchtarget)
 
 	c.startTestChannelSizes() // Team 8: TEST ONLY (HOLO_CHANNEL_SIZES)
+
+	// Team 8: busy controller (off unless HOLO_BUSY_CONTROLLER is set), one
+	// size per channel
+	c.startBusyController(true, para.WorkerID)
 }
 
 // Implement Collector interface - consume the resulting record
