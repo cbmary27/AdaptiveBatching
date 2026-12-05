@@ -1,0 +1,3 @@
+# Large per-run data; commit summary.md, CSVs, figures and experiment.json only
+*/runs/
+*/bin/
