@@ -3,6 +3,7 @@ package metric
 import (
 	"context"
 	"log"
+	"sync/atomic"
 	"time"
 
 	"github.com/CS-551/HoloStream/internal/buffer"
@@ -60,6 +61,18 @@ type MetricCollector struct {
 	// Team-8: Per batch buffering information
 	recordsPerBatch *Average
 	bytesPerBatch   *Average
+	// Team 8: running totals for the batch size controller. Unlike the
+	// metrics above, these are never reset, so the controller reads them
+	// once per interval and takes the difference
+	bpTotalNs    atomic.Int64 // time spent blocked on a full output buffer
+	queueTotalNs atomic.Int64 // time batches waited in the output buffer
+	queueBatches atomic.Int64 // number of batches counted in queueTotalNs
+	commTotalNs  atomic.Int64 // receiving side: sender dequeue -> received and decoded (incl. TCP buffers)
+	commBatches  atomic.Int64 // batches counted in commTotalNs
+	// Team 8: sending side: the communication time of this operator's
+	// outgoing links, as reported back by the receivers (back channel)
+	downCommTotalNs atomic.Int64
+	downCommBatches atomic.Int64
 }
 
 func NewMetricCollector(
@@ -231,6 +244,8 @@ func (mc *MetricCollector) UpdateOutputRate(workUnit buffer.WorkUnit) {
 // a batch is consumed from the output buffer in Downstream
 func (mc *MetricCollector) UpdateOutputBufferQueueTime(queueTime int64) {
 	mc.latency.UpdateOutputBufferQueueTime(queueTime)
+	mc.queueTotalNs.Add(queueTime) // Team 8
+	mc.queueBatches.Add(1)         // Team 8
 }
 
 // Record the timestamp when a batch is pulled from the input buffer.
@@ -260,6 +275,8 @@ func (mc *MetricCollector) UpdateProcessingLatency() {
 // when the batch is deserialized from network and ready for input buffer.
 func (mc *MetricCollector) UpdateCommunicationLatency(duration int64) {
 	mc.latency.UpdateCommunicationTime(duration)
+	mc.commTotalNs.Add(duration) // Team 8
+	mc.commBatches.Add(1)        // Team 8
 }
 
 // Update the input buffer queue time. This method is called when a batch
@@ -295,10 +312,35 @@ func (mc *MetricCollector) UpdateIdleTime(dur time.Duration) {
 // available space. This is called upon pushing work unit into the Collector
 func (mc *MetricCollector) UpdateBackpressureTime(dur time.Duration) {
 	mc.backpressureRate.Inc(dur)
+	mc.bpTotalNs.Add(int64(dur)) // Team 8
 }
 
 // Team-8
 func (mc *MetricCollector) UpdateBatchFill(numRecords uint64, numBytes uint64) {
 	mc.recordsPerBatch.Inc(int64(numRecords))
 	mc.bytesPerBatch.Inc(int64(numBytes))
+}
+
+// Team 8: the running totals for the batch size controller (see bpTotalNs)
+func (mc *MetricCollector) ControllerTotals() (bpNs, queueNs, queueBatches int64) {
+	return mc.bpTotalNs.Load(), mc.queueTotalNs.Load(), mc.queueBatches.Load()
+}
+
+// Team 8: running total of the communication time on the receiving side (sum
+// in ns and number of batches), for the batch size controller
+func (mc *MetricCollector) CommTotals() (commNs, commBatches int64) {
+	return mc.commTotalNs.Load(), mc.commBatches.Load()
+}
+
+// Team 8: add what a receiver reported back for one outgoing link since its
+// previous report (called by the back channel reader in Downstream)
+func (mc *MetricCollector) UpdateDownstreamComm(commNs, commBatches int64) {
+	mc.downCommTotalNs.Add(commNs)
+	mc.downCommBatches.Add(commBatches)
+}
+
+// Team 8: running total of the communication time on the outgoing links (sum
+// in ns and number of batches), for the batch size controller
+func (mc *MetricCollector) DownCommTotals() (commNs, commBatches int64) {
+	return mc.downCommTotalNs.Load(), mc.downCommBatches.Load()
 }

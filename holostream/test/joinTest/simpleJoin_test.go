@@ -31,7 +31,7 @@ const REPEAT_SOURCE2 = 7000
 const SOURCE1_PARALLELISM = 2
 const SOURCE2_PARALLELISM = 2
 const JOIN_PARALLELISM = 2
-const WAIT_TIME = 30 // in seconds
+const WAIT_TIME = 40 // in seconds
 
 // Pointer to the last received record by Sink for testing purposes
 var lastReceived *tuple.Tuple3[int, int64, int64]

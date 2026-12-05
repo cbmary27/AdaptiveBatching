@@ -3,6 +3,7 @@ package network
 import (
 	"log"
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/CS-551/HoloStream/api/tuple"
@@ -30,6 +31,9 @@ type Downstream[T tuple.Tuple] struct {
 	// Pointer to the MetricCollector. This is used to record the network
 	// related metrics during runtime
 	MetricCollector *metric.MetricCollector
+
+	// Team 8: batch size of this channel
+	BatchSize atomic.Int64
 }
 
 // Initialize a downstream struct - including allocate output buffer
@@ -44,13 +48,26 @@ func NewDownStream[T tuple.Tuple](
 		log.Println("[info] No metric collector is configured")
 	}
 
-	return &Downstream[T]{
+	//Team 8
+
+	ds := &Downstream[T]{
 		Config:          config,
 		DownstreamAddr:  downstreamAddr,
 		OutputBuffer:    buffer.NewOutputRingBuffer[T](config),
 		MetricCollector: metricCollector,
 		OperatorName:    operatorName,
 	}
+	ds.BatchSize.Store(config.BatchSize)
+
+	// return &Downstream[T]{
+	// 	Config:          config,
+	// 	DownstreamAddr:  downstreamAddr,
+	// 	OutputBuffer:    buffer.NewOutputRingBuffer[T](config),
+	// 	MetricCollector: metricCollector,
+	// 	OperatorName:    operatorName,
+	// }
+
+	return ds
 }
 
 // Network routine that consumes the output buffer
@@ -89,6 +106,9 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 		raw.MarshalUint8(0, buf)
 		WriteAll(conn, buf)
 	}
+
+	// Team 8: back channel - read the receiver's reports for this link
+	go downstream.readCommReports(conn)
 
 	// TODO: formally define the tcp protocol and specify each feild. Now the
 	// protocol bytes format is hard-coded as described below.
@@ -227,7 +247,15 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 			// Explicitly free the buffer
 			downstream.OutputBuffer = nil
 			// Close the tcp connection and exit the routine
-			conn.Close()
+			// Team 8: only the sending direction. The back channel reader
+			// keeps reading until the receiver closes, then closes the
+			// connection: a full close here could reset the receiver while
+			// it still reads (it would see an error instead of EOF)
+			if tcpConn, ok := conn.(*net.TCPConn); ok {
+				tcpConn.CloseWrite()
+			} else {
+				conn.Close()
+			}
 			return
 
 		default:
@@ -239,6 +267,28 @@ func (downstream *Downstream[T]) ConsumeOutputBuffer(
 		if err != nil {
 			log.Fatalf("Error tcp sending: %v", err)
 		}
+	}
+}
+
+// Team 8: back channel, sending side. Reads the receiver's running totals of
+// this link's communication time and adds what changed since the previous
+// report to the MetricCollector. When the receiver closes (after our
+// termination signal or a scale-down), closes the connection and ends
+func (downstream *Downstream[T]) readCommReports(conn net.Conn) {
+	buf := make([]byte, backChannelMsgSize)
+	var prevNs, prevBatches int64
+	for {
+		if err := ReadAll(conn, buf, backChannelMsgSize); err != nil {
+			conn.Close()
+			return
+		}
+		commNs, _, _ := raw.UnmarshalInt64(buf)
+		commBatches, _, _ := raw.UnmarshalInt64(buf[8:])
+		if commBatches > prevBatches && downstream.MetricCollector != nil {
+			downstream.MetricCollector.UpdateDownstreamComm(
+				commNs-prevNs, commBatches-prevBatches)
+		}
+		prevNs, prevBatches = commNs, commBatches
 	}
 }
 

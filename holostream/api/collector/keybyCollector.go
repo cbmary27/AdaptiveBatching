@@ -85,7 +85,7 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
-		go c.monitorTimerTimeout(c.flushAllPendingBatches)
+		go c.monitorTimerTimeout(func() { c.flushAllPendingBatches(flushTimer) })
 	}
 
 	// Start the watermark generator routine if it's enabled
@@ -93,6 +93,17 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 	if c.WatermarkGenerator != nil {
 		go c.startWatermarkGenerator(c.BroadcastWatermark)
 	}
+
+	// Team 8: batch size controller (off unless HOLO_CONTROLLER is set).
+	// One pending batch per downstream; read under the lock because
+	// UpdateRouting replaces CurBatches
+	c.startThresholdController(func() int {
+		c.Lock()
+		defer c.Unlock()
+		return len(c.CurBatches)
+	})
+
+	c.startTestChannelSizes() // Team 8: TEST ONLY (HOLO_CHANNEL_SIZES)
 }
 
 // Implement Collector interface - consume the resulting record
@@ -110,14 +121,17 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 	// Emiting record is synchronized
 	c.Lock()
 
-	// Team 8: read this collector's batch size once per record
-	batchSize := int(c.GetBatchSize())
+	// // Team 8: read this collector's batch size once per record
+	// batchSize := int(c.GetBatchSize())
 
 	// Determine which downstream task to go based on key partition
 	downstreamWorkerId := c.RoutingTable.KeyToWorkerID(serializedKey)
 	downstream := c.getDownstreamByWorkerID(downstreamWorkerId)
 	targetBatch := c.getPendingBatchByWorkerID(downstreamWorkerId)
 	recordSize := c.GetSize(t)
+
+	// Team 8: read this channel's batch size once per record
+	batchSize := int(downstream.BatchSize.Load())
 
 	// Team 8 addition
 	// Check if current batch has sufficient space to hold the record
@@ -127,7 +141,9 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 		// Flush the current batch first - push the batch into the output
 		// buffer
 		if targetBatch.TotalNumRecords > 0 {
-			
+
+			c.recordFlushSize(flushFull, targetBatch.TotalNumBytes, downstream.BatchSize.Load())
+
 			// Flush current batch, push the batch into the output buffer
 			downstream.PushToBuffer(targetBatch)
 
@@ -163,7 +179,7 @@ func (c *KeybyCollector[T, K]) PauseEmit() {
 	c.Paused = true
 
 	// Flush all pending batches
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushOther)
 
 	// Broadcast the drainingBarrier to all downstreams
 	c.broadcastDrainBarrier()
@@ -191,7 +207,7 @@ func (c *KeybyCollector[T, K]) UpdateRouting(
 	}
 
 	// Flush the pending batches first to be safe
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushOther)
 
 	// Connect to new downstreams
 	c.connectToNewDownstreamsHelper(downstreamsToAdd)
@@ -222,7 +238,7 @@ func (c *KeybyCollector[T, K]) Terminate() {
 	defer c.Unlock()
 
 	// Flush all pending batches
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushOther)
 
 	// Push termination signal to all downstream buffers
 	c.terminate()
@@ -243,7 +259,7 @@ func (c *KeybyCollector[T, K]) BroadcastWatermark(
 	}
 
 	// Flush all pending batches
-	c.flushAllPendingBatches()
+	c.flushAllPendingBatches(flushWatermark)
 
 	// Broadcast the watermark to all downstreams
 	c.broadcastWatermarkHelper(wm)
@@ -259,12 +275,15 @@ func (c *KeybyCollector[T, K]) BroadcastWatermark(
 
 // Flush all pending batches if any of them is not empty
 // This is always executed in a synchronized manner
-func (c *KeybyCollector[T, K]) flushAllPendingBatches() {
+func (c *KeybyCollector[T, K]) flushAllPendingBatches(reason flushReason) {
 
 	for workerId, batch := range c.CurBatches {
 
 		// Flush the batch if it's not empty
 		if batch.TotalNumRecords > 0 {
+
+			// c.recordFlush(reason, batch.TotalNumBytes)
+			c.recordFlushSize(reason, batch.TotalNumBytes, c.Downstreams[workerId].BatchSize.Load()) // Team 8: channel's size
 
 			// Flush the batch
 			c.Downstreams[workerId].PushToBuffer(batch)

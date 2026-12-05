@@ -4,6 +4,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/CS-551/HoloStream/api/tuple"
@@ -30,7 +31,21 @@ type Upstream[T tuple.Tuple] struct {
 	// Pointer to the MetricCollector. This is used to record the network
 	// related metrics during runtime
 	MetricCollector *metric.MetricCollector
+
+	// Team 8: running totals of the communication time on this link only,
+	// reported back to the sender (back channel)
+	linkCommNs      atomic.Int64
+	linkCommBatches atomic.Int64
 }
+
+// Team 8: back channel. The receiver sends its communication time for a link
+// back on the same TCP connection, so the sender (which sets the batch size
+// of that link) sees the congestion before its own output buffer fills.
+// Message: running totals commNs (int64) and commBatches (int64)
+const (
+	backChannelInterval = 200 * time.Millisecond
+	backChannelMsgSize  = 16
+)
 
 // Initialize an upstream struct - including allocate input buffer
 func NewUpstream[T tuple.Tuple](
@@ -81,6 +96,14 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 	var offset int
 	var err error
 	sleepInterval := upstream.Config.BufferSleepInterval
+
+	// Team 8: report this link's communication time to the sender. Its own
+	// goroutine, so it keeps reporting while this loop is blocked on a full
+	// input buffer (exactly when the report matters). Stops with this routine
+	done := make(chan struct{})
+	defer close(done)
+	go upstream.reportCommToSender(done)
+
 	for {
 
 		// Read a WorkUnit raw data from the network
@@ -107,6 +130,9 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 					}
 					time.Sleep(sleepInterval)
 				}
+				// Team 8: close our side too, so the sender's back channel
+				// reader sees EOF and closes the connection completely
+				upstream.Connection.Close()
 				// Gracefully exit the network routine
 				return
 
@@ -247,6 +273,9 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 			upstream.MetricCollector.UpdateCommunicationLatency(
 				networkConsumeTime.UnixNano() - networkPushTime,
 			)
+			// Team 8: also per link, for the back channel
+			upstream.linkCommNs.Add(networkConsumeTime.UnixNano() - networkPushTime)
+			upstream.linkCommBatches.Add(1)
 
 			// Update the time when the batch was pushed to the input buffer
 			// This includes blocking time if input buffer is full
@@ -280,6 +309,27 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 				break
 			}
 			time.Sleep(sleepInterval)
+		}
+	}
+}
+
+// Team 8: back channel, receiving side. Every backChannelInterval, write this
+// link's running communication time totals to the sender. Ends when done is
+// closed or the write fails (the sender closed the connection)
+func (upstream *Upstream[T]) reportCommToSender(done <-chan struct{}) {
+	buf := make([]byte, backChannelMsgSize)
+	ticker := time.NewTicker(backChannelInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+		}
+		raw.MarshalInt64(upstream.linkCommNs.Load(), buf)
+		raw.MarshalInt64(upstream.linkCommBatches.Load(), buf[8:])
+		if err := WriteAll(upstream.Connection, buf); err != nil {
+			return
 		}
 	}
 }

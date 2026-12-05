@@ -66,7 +66,7 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 
 	// Start the timer timeout routine if it's enabled
 	if c.Config.EnablePendingBatchTimeout {
-		go c.monitorTimerTimeout(c.flushPendingBatch)
+		go c.monitorTimerTimeout(func() { c.flushPendingBatch(flushTimer) })
 	}
 
 	// Start the watermark generator routine if it's enabled
@@ -74,6 +74,8 @@ func (c *RoundRobinCollector[T]) Setup(para *utils.OperatorSetupParas) {
 	if c.WatermarkGenerator != nil {
 		go c.startWatermarkGenerator(c.BroadcastWatermark)
 	}
+
+	c.startThresholdController(nil)
 }
 
 // Implement Collector interface - consume the resulting record
@@ -93,7 +95,7 @@ func (c *RoundRobinCollector[T]) Emit(t tuple.Tuple) {
 	if recordSize+int(c.CurBatch.TotalNumBytes) > batchSize {
 
 		// Current batch is full and cannot hold the record -> flush it
-		c.flushPendingBatch()
+		c.flushPendingBatch(flushFull)
 
 		// Check if the new record itself exceeds the batch size limit
 		if _, maxSize := c.batchSizeBounds(); recordSize > int(maxSize) {
@@ -123,7 +125,7 @@ func (c *RoundRobinCollector[T]) PauseEmit() {
 	c.Paused = true
 
 	// Flush the pending batch
-	c.flushPendingBatch()
+	c.flushPendingBatch(flushOther)
 
 	// Broadcast the drainingBarrier to all downstreams
 	c.broadcastDrainBarrier()
@@ -150,7 +152,7 @@ func (c *RoundRobinCollector[T]) UpdateRouting(
 	}
 
 	// Flush the pending batch first to be safe
-	c.flushPendingBatch()
+	c.flushPendingBatch(flushOther)
 
 	// Connect to new downstreams
 	c.connectToNewDownstreamsHelper(downstreamsToAdd)
@@ -185,7 +187,7 @@ func (c *RoundRobinCollector[T]) Terminate() {
 	defer c.Unlock()
 
 	// Flush the pending batch
-	c.flushPendingBatch()
+	c.flushPendingBatch(flushOther)
 
 	// Push termination signal to all downstream buffers
 	c.terminate()
@@ -206,7 +208,7 @@ func (c *RoundRobinCollector[T]) BroadcastWatermark(
 	}
 
 	// Flush the pending batch
-	c.flushPendingBatch()
+	c.flushPendingBatch(flushWatermark)
 
 	// Broadcast the watermark to all downstreams
 	c.broadcastWatermarkHelper(wm)
@@ -238,7 +240,7 @@ func (c *RoundRobinCollector[T]) incrementNextDownstreamIdx() *network.Downstrea
 
 // Flush the pending batch if it's not empty
 // This is always executed in a synchronized manner
-func (c *RoundRobinCollector[T]) flushPendingBatch() {
+func (c *RoundRobinCollector[T]) flushPendingBatch(reason flushReason) {
 
 	if c.CurBatch.TotalNumRecords > 0 {
 
@@ -247,6 +249,7 @@ func (c *RoundRobinCollector[T]) flushPendingBatch() {
 
 		// Flush the batch - push the batch into the output buffer
 		// This is a blocking call - keep pushing until success
+		c.recordFlush(reason, c.CurBatch.TotalNumBytes)
 		nextDownstream.PushToBuffer(c.CurBatch)
 
 		// Reset the current pending batch with a new one

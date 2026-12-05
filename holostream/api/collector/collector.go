@@ -4,8 +4,8 @@ import (
 	"log"
 	"reflect"
 	"sync"
-	"time"
 	"sync/atomic"
+	"time"
 
 	ta "github.com/CS-551/HoloStream/api/timestampAssigner"
 	"github.com/CS-551/HoloStream/api/tuple"
@@ -115,6 +115,8 @@ type CollectorBase[T tuple.Tuple] struct {
 	// Team 8 addition
 	// This is the collector's own batch size and limit in bytes
 	batchSize atomic.Int64
+	//new
+	fill fillStats
 }
 
 // Constructor called at compile time
@@ -176,9 +178,14 @@ func (c *CollectorBase[T]) SetupCollectorBase(
 	c.batchSize.Store(config.BatchSize) // Start at config value
 	c.Downstreams = downstreams
 	c.MetricCollector = metricCollector
+	c.startFillLog()
 
 	// Start output network routines
 	c.startOutputNetworkRoutines()
+
+	// Team 8: TEST ONLY - batch size schedule (off unless HOLO_BATCH_SCHEDULE
+	// is set)
+	c.startTestBatchSchedule()
 }
 
 /******************************************************************************
@@ -273,6 +280,9 @@ func (c *CollectorBase[T]) connectToNewDownstreamsHelper(
 			c.MetricCollector,
 			c.OperatorName,
 		)
+		// Team 8: every channel follows the collector's size after rescaling
+		newDownstream.BatchSize.Store(c.batchSize.Load())
+
 		go newDownstream.ConsumeOutputBuffer(c.Encoder, false)
 
 		// Add the new downstream to the map
@@ -315,7 +325,7 @@ func (c *CollectorBase[T]) removeDownstreamsHelper(
 
 // Terminate downstream connections and clean up
 func (c *CollectorBase[T]) terminate() {
-
+	c.fill.stopped.Store(true)
 	// Broadcast termination signal to all ouptut buffers -> the network
 	// routines will eventually terminate downstrea connections
 	for _, downstream := range c.Downstreams {
