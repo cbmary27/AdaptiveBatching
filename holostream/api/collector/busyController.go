@@ -18,16 +18,19 @@ import (
 )
 
 const (
-	busyHigh       = 0.80 // above: grow
-	busyLow        = 0.50 // below: shrink
-	busySat        = 0.98 // at or above: saturated
-	busyMinDrop    = 0.03 // a grow must lower busy by this much
-	busyWait       = 2    // seconds before a change is judged
-	busyBlockGrow  = 30   // seconds without growing after a grow that did not help
-	busyFloorHold  = 30   // seconds not to shrink below a size that was too small
-	busyBpHigh     = 0.05 // own bp above this: grow (round robin, when busy says hold)
-	busyBpLow      = 0.01 // own bp must be below this to shrink
-	busyStartDelay = 25   // seconds after start before the first decision
+	busyHigh    = 0.80 // above: grow
+	busyLow     = 0.50 // below: shrink
+	busySat     = 0.98 // at or above: saturated
+	busyMinDrop = 0.03 // a grow must lower busy by this much
+
+	busyBpHigh = 0.05 // own bp above this: grow (round robin, when busy says hold)
+	busyBpLow  = 0.01 // own bp must be below this to shrink
+
+	//helper constants for controller, how long to hold of for after a change, etc.
+	busyWait       = 2  // seconds before a change is judged
+	busyBlockGrow  = 30 // seconds without growing after a grow that did not help
+	busyFloorHold  = 30 // seconds not to shrink below a size that was too small
+	busyStartDelay = 25 // seconds after start before the first decision
 )
 
 type busyState struct {
