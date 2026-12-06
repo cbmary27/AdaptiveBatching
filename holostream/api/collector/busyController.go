@@ -1,21 +1,13 @@
-// Team 8: busy controller. Off unless HOLO_BUSY_CONTROLLER is set (its own
-// switch, so it never runs together with the threshold controller: leave
-// HOLO_CONTROLLER unset).
-// Picks each channel's batch size from how busy its receiver is
-// (busy = 1 - idle share, from the receiver's load reports):
-//   busy >= 98 % (saturated) -> x2, keep while still saturated, then judge as below
-//   busy >  80 %             -> x2, keep if busy dropped >= 3 points
-//   busy <  50 %             -> /2, keep if busy stays <= 80 %
-//   otherwise                -> hold
-// Round robin only: if busy says hold, the operator's own backpressure
-// (time blocked on a full output buffer) is checked next:
-//   bp > 5 %                 -> x2, keep if bp halved or fell below 5 %
-// and a shrink also needs bp < 1 % (a quiet receiver does not mean the
-// hop keeps up: per-batch send/receive cost shows up only as our bp)
-// One change per channel at a time, judged after busyWait seconds.
-// keyBy: each channel its own size. Round robin: one size, decided by the
-// busiest receiver (round robin sends to all of them equally)
-
+// Team 8: busy controller (on with HOLO_BUSY_CONTROLLER, leave HOLO_CONTROLLER unset).
+// Sizes batches from the receiver's busy share (1 - idle, from its load reports):
+//
+//	busy >= 98%: x2 (keep while saturated) | > 80%: x2 (keep if busy -3 pts)
+//	busy <  50%: /2 (keep if busy <= 80%)  | else: hold
+//
+// Round robin: if busy says hold and own bp > 5%: x2 (keep if bp halved or < 5%);
+// a shrink also needs bp < 1%.
+// One change at a time, judged after busyWait s; first decision after busyStartDelay s.
+// keyBy: a size per channel. Round robin: one size, from the busiest receiver
 package collector
 
 import (
@@ -26,15 +18,16 @@ import (
 )
 
 const (
-	busyHigh      = 0.80 // above: grow
-	busyLow       = 0.50 // below: shrink
-	busySat       = 0.98 // at or above: saturated
-	busyMinDrop   = 0.03 // a grow must lower busy by this much
-	busyWait      = 2    // seconds before a change is judged
-	busyBlockGrow = 30   // seconds without growing after a grow that did not help
-	busyFloorHold = 30   // seconds not to shrink below a size that was too small
-	busyBpHigh    = 0.05 // own bp above this: grow (round robin, when busy says hold)
-	busyBpLow     = 0.01 // own bp must be below this to shrink
+	busyHigh       = 0.80 // above: grow
+	busyLow        = 0.50 // below: shrink
+	busySat        = 0.98 // at or above: saturated
+	busyMinDrop    = 0.03 // a grow must lower busy by this much
+	busyWait       = 2    // seconds before a change is judged
+	busyBlockGrow  = 30   // seconds without growing after a grow that did not help
+	busyFloorHold  = 30   // seconds not to shrink below a size that was too small
+	busyBpHigh     = 0.05 // own bp above this: grow (round robin, when busy says hold)
+	busyBpLow      = 0.01 // own bp must be below this to shrink
+	busyStartDelay = 25   // seconds after start before the first decision
 )
 
 type busyState struct {
@@ -43,7 +36,7 @@ type busyState struct {
 	oldSize    int64
 	busyBefore float64
 	byBp       bool    // the grow being judged came from our own bp
-	bpBefore   float64 // our bp when that grow was made
+	bpBefore   float64 // bp when that grow was made
 	blockGrow  int     // seconds left without growing
 	floor      int64   // don't shrink below this ...
 	floorHold  int     // ... for this many more seconds
@@ -59,31 +52,26 @@ func (c *CollectorBase[T]) startBusyController(perChannel bool, self uint16) {
 	log.Printf("[BUSY] %s (worker %d): busy controller on (per channel: %v)", c.OperatorName, self, perChannel)
 
 	go func() {
+		//wait before deciding, controller should have some data to work with
+		for i := 0; i < busyStartDelay && !c.fill.stopped.Load(); i++ {
+			time.Sleep(time.Second)
+		}
+		log.Printf("[BUSY] %s (worker %d): deciding from now on", c.OperatorName, self)
+
 		type totals struct{ idleNs, elapsedNs int64 }
 		prev := make(map[uint16]totals)
 		states := make(map[uint16]*busyState) // per channel, or key 0 for round robin
-
-		// own bp (round robin only): time blocked on a full output buffer,
-		// all channels together, so it cannot tell keyBy channels apart
 		prevBpNs, _, _ := c.MetricCollector.ControllerTotals()
 		prevTime := time.Now()
 
 		for !c.fill.stopped.Load() {
 			time.Sleep(time.Second)
 
-			// every channel's receiver load
-			// Team 8: lock commented out for now (no rescaling in our runs).
-			// Rescaling changes c.Downstreams; reading it at the same moment
-			// would crash the worker ("concurrent map iteration and map
-			// write"), so put the lock back before testing with rescaling
-			// c.Lock()
 			cur := make(map[uint16]totals, len(c.Downstreams))
 			for id, ds := range c.Downstreams {
 				cur[id] = totals{ds.RecvIdleNs.Load(), ds.RecvElapsedNs.Load()}
 			}
-			// c.Unlock()
 
-			// own bp share over the last second (-1 = not used)
 			bp := -1.0
 			now := time.Now()
 			if !perChannel {
@@ -95,8 +83,6 @@ func (c *CollectorBase[T]) startBusyController(perChannel bool, self uint16) {
 			}
 			prevTime = now
 
-			// busy share per channel over the last second (unknown if no
-			// report arrived)
 			busy := make(map[uint16]float64)
 			for id, t := range cur {
 				p, seen := prev[id]
@@ -106,7 +92,7 @@ func (c *CollectorBase[T]) startBusyController(perChannel bool, self uint16) {
 					busy[id] = min(max(b, 0), 1)
 				}
 			}
-			prev = cur // channels removed by rescaling drop out here
+			prev = cur
 
 			if perChannel {
 				for id, b := range busy {
@@ -137,9 +123,6 @@ func (c *CollectorBase[T]) startBusyController(perChannel bool, self uint16) {
 	}()
 }
 
-// one second of one channel (or of the whole round robin collector).
-// who: sender and channel(s), for the logs. bp: own bp share, or -1 if not
-// used (keyBy)
 func (c *CollectorBase[T]) busyStep(perChannel bool, id uint16, who string, s *busyState, busy, bp float64) {
 	load := fmt.Sprintf("busy %.0f%%", 100*busy)
 	if bp >= 0 {
@@ -179,8 +162,6 @@ func (c *CollectorBase[T]) busyStep(perChannel bool, id uint16, who string, s *b
 	} else {
 		s.floor = 0
 	}
-
-	// judge the change in flight
 	if s.pending != 0 {
 		if s.wait > 0 {
 			s.wait--
@@ -198,7 +179,6 @@ func (c *CollectorBase[T]) busyStep(perChannel bool, id uint16, who string, s *b
 					s.blockGrow = busyBlockGrow
 				}
 			case busy >= busySat:
-				// still saturated: keep it, the next decision may grow again
 			case busy <= s.busyBefore-busyMinDrop:
 				log.Printf("[BUSY] %s: kept %d (%s)", who, size, load)
 			default:
@@ -216,7 +196,6 @@ func (c *CollectorBase[T]) busyStep(perChannel bool, id uint16, who string, s *b
 		s.pending = 0
 		return
 	}
-
 	// decide one step: the receiver's busy first, then our own bp
 	minSize, maxSize := c.batchSizeBounds()
 	size := get()
@@ -234,8 +213,6 @@ func (c *CollectorBase[T]) busyStep(perChannel bool, id uint16, who string, s *b
 		s.byBp = false
 		set(size/2, "shrink")
 	case bp > busyBpHigh && busy <= busyHigh && s.blockGrow == 0 && size < maxSize:
-		// receiver not too busy, but we are blocked on our output: the hop
-		// itself (per-batch cost) is the limit
 		s.pending, s.wait, s.oldSize, s.busyBefore = +1, busyWait, size, busy
 		s.byBp, s.bpBefore = true, bp
 		set(2*size, "own bp, grow")
