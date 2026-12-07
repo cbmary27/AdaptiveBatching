@@ -4,7 +4,7 @@
 package collector
 
 import (
-	"fmt"
+	// "fmt" // Team 8 (comm off): only used by commText / downCommText
 	"log"
 	"os"
 	"sync/atomic"
@@ -52,8 +52,9 @@ func (c *CollectorBase[T]) recordFlushSize(reason flushReason, numBytes uint64, 
 type fillSnapshot struct {
 	batches, bytes, capacity    [numFlushReasons]int64
 	bpNs, queueNs, queueBatches int64 // from the MetricCollector
-	commNs, commBatches         int64 // Team 8: communication time (receiving side)
-	downCommNs, downCommBatches int64 // Team 8: communication time of the outgoing links (back channel)
+	// Team 8 (comm off): commented out, not removed
+	// commNs, commBatches         int64 // Team 8: communication time (receiving side)
+	// downCommNs, downCommBatches int64 // Team 8: communication time of the outgoing links (back channel)
 }
 
 func (c *CollectorBase[T]) takeFillSnapshot() fillSnapshot {
@@ -65,8 +66,9 @@ func (c *CollectorBase[T]) takeFillSnapshot() fillSnapshot {
 	}
 	if c.MetricCollector != nil {
 		s.bpNs, s.queueNs, s.queueBatches = c.MetricCollector.ControllerTotals()
-		s.commNs, s.commBatches = c.MetricCollector.CommTotals() // Team 8
-		s.downCommNs, s.downCommBatches = c.MetricCollector.DownCommTotals()
+		// Team 8 (comm off): commented out, not removed
+		// s.commNs, s.commBatches = c.MetricCollector.CommTotals() // Team 8
+		// s.downCommNs, s.downCommBatches = c.MetricCollector.DownCommTotals()
 	}
 	return s
 }
@@ -136,7 +138,8 @@ func (c *CollectorBase[T]) startFillLog() {
 			if sum(d.batches) == 0 {
 				continue // nothing sent this second
 			}
-			log.Printf("[FILL] %s: size %d, batches full %d timer %d wm %d other %d, fill %.2f (full+timer), %.2f (all), %.1f KB/s, bp %.1f%%, queue %.2f ms, occ %.0f%% (max %.0f%%)%s%s",
+			// Team 8 (comm off): the two %s for comm / down comm are commented out below
+			log.Printf("[FILL] %s: size %d, batches full %d timer %d wm %d other %d, fill %.2f (full+timer), %.2f (all), %.1f KB/s, bp %.1f%%, queue %.2f ms, occ %.0f%% (max %.0f%%)",
 				c.OperatorName, c.batchSize.Load(),
 				d.batches[flushFull], d.batches[flushTimer],
 				d.batches[flushWatermark], d.batches[flushOther],
@@ -146,9 +149,10 @@ func (c *CollectorBase[T]) startFillLog() {
 				float64(sum(d.bytes))/1024,
 				100*float64(d.bpNs)/float64(time.Second),
 				ratio(d.queueNs, d.queueBatches)/1e6,
-				100*occAvg, 100*occMax,
-				commText(d),     // Team 8: communication time, if it receives
-				downCommText(d)) // Team 8: outgoing links (back channel)
+				100*occAvg, 100*occMax)
+			// Team 8 (comm off): commented out, not removed (format had "%s%s" at the end)
+			// commText(d),     // Team 8: communication time, if it receives
+			// downCommText(d)) // Team 8: outgoing links (back channel)
 
 		}
 	}()
@@ -181,46 +185,48 @@ func diffSnapshots(cur, prev fillSnapshot) fillSnapshot {
 	d.bpNs = cur.bpNs - prev.bpNs
 	d.queueNs = cur.queueNs - prev.queueNs
 	d.queueBatches = cur.queueBatches - prev.queueBatches
-	d.commNs = cur.commNs - prev.commNs // Team 8
-	d.commBatches = cur.commBatches - prev.commBatches
-	d.downCommNs = cur.downCommNs - prev.downCommNs // Team 8: back channel
-	d.downCommBatches = cur.downCommBatches - prev.downCommBatches
+	// Team 8 (comm off): commented out, not removed
+	// d.commNs = cur.commNs - prev.commNs // Team 8
+	// d.commBatches = cur.commBatches - prev.commBatches
+	// d.downCommNs = cur.downCommNs - prev.downCommNs // Team 8: back channel
+	// d.downCommBatches = cur.downCommBatches - prev.downCommBatches
 	return d
 }
 
-// Team 8: average communication time per received batch in ms, and whether
-// this operator received anything (a source never does)
-func commMs(d fillSnapshot) (ms float64, known bool) {
-	if d.commBatches == 0 {
-		return 0, false
-	}
-	return ratio(d.commNs, d.commBatches) / 1e6, true
-}
-
-// Team 8: ", comm 1.20 ms" for the [FILL] log, "" if nothing was received
-func commText(d fillSnapshot) string {
-	ms, known := commMs(d)
-	if !known {
-		return ""
-	}
-	return fmt.Sprintf(", comm %.2f ms", ms)
-}
-
-// Team 8: average communication time per batch on the outgoing links in ms,
-// as reported back by the receivers, and whether there were reports (a sink
-// has no outgoing links)
-func downCommMs(d fillSnapshot) (ms float64, known bool) {
-	if d.downCommBatches == 0 {
-		return 0, false
-	}
-	return ratio(d.downCommNs, d.downCommBatches) / 1e6, true
-}
-
-// Team 8: ", down comm 1.20 ms" for the logs, "" if there were no reports
-func downCommText(d fillSnapshot) string {
-	ms, known := downCommMs(d)
-	if !known {
-		return ""
-	}
-	return fmt.Sprintf(", down comm %.2f ms", ms)
-}
+// Team 8 (comm off): commented out, not removed
+// // Team 8: average communication time per received batch in ms, and whether
+// // this operator received anything (a source never does)
+// func commMs(d fillSnapshot) (ms float64, known bool) {
+// 	if d.commBatches == 0 {
+// 		return 0, false
+// 	}
+// 	return ratio(d.commNs, d.commBatches) / 1e6, true
+// }
+//
+// // Team 8: ", comm 1.20 ms" for the [FILL] log, "" if nothing was received
+// func commText(d fillSnapshot) string {
+// 	ms, known := commMs(d)
+// 	if !known {
+// 		return ""
+// 	}
+// 	return fmt.Sprintf(", comm %.2f ms", ms)
+// }
+//
+// // Team 8: average communication time per batch on the outgoing links in ms,
+// // as reported back by the receivers, and whether there were reports (a sink
+// // has no outgoing links)
+// func downCommMs(d fillSnapshot) (ms float64, known bool) {
+// 	if d.downCommBatches == 0 {
+// 		return 0, false
+// 	}
+// 	return ratio(d.downCommNs, d.downCommBatches) / 1e6, true
+// }
+//
+// // Team 8: ", down comm 1.20 ms" for the logs, "" if there were no reports
+// func downCommText(d fillSnapshot) string {
+// 	ms, known := downCommMs(d)
+// 	if !known {
+// 		return ""
+// 	}
+// 	return fmt.Sprintf(", down comm %.2f ms", ms)
+// }

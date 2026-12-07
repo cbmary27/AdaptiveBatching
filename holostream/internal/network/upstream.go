@@ -4,7 +4,7 @@ import (
 	"io"
 	"log"
 	"net"
-	"sync/atomic"
+	// "sync/atomic" // Team 8 (comm off): only used by linkCommNs / linkCommBatches
 	"time"
 
 	"github.com/CS-551/HoloStream/api/tuple"
@@ -32,20 +32,35 @@ type Upstream[T tuple.Tuple] struct {
 	// related metrics during runtime
 	MetricCollector *metric.MetricCollector
 
-	// Team 8: running totals of the communication time on this link only,
-	// reported back to the sender (back channel)
-	linkCommNs      atomic.Int64
-	linkCommBatches atomic.Int64
+	// Team 8 (comm off): commented out, not removed
+	// // Team 8: running totals of the communication time on this link only,
+	// // reported back to the sender (back channel)
+	// linkCommNs      atomic.Int64
+	// linkCommBatches atomic.Int64
 }
 
-// Team 8: back channel. The receiver sends its communication time for a link
-// back on the same TCP connection, so the sender (which sets the batch size
-// of that link) sees the congestion before its own output buffer fills.
-// Message: running totals commNs (int64) and commBatches (int64)
+// Team 8 (comm off): commented out, not removed
+// // Team 8: back channel. The receiver sends its communication time for a link
+// // back on the same TCP connection, so the sender (which sets the batch size
+// // of that link) sees the congestion before its own output buffer fills.
+// // Message: running totals commNs (int64) and commBatches (int64)
+// const (
+// 	backChannelInterval = 200 * time.Millisecond
+// 	backChannelMsgSize  = 16
+// )
+
+// Team 8: load report (back channel). Every loadReportInterval the receiver
+// sends its running idle time and its own clock (both int64, ns) back on the
+// same TCP connection, so the sender (which sets the batch size of this link)
+// can compute the receiver's busy share = 1 - idle share
 const (
-	backChannelInterval = 200 * time.Millisecond
-	backChannelMsgSize  = 16
+	loadReportInterval = 200 * time.Millisecond
+	loadReportMsgSize  = 16
 )
+
+// Team 8: clock for the load report. Monotonic; only differences on the
+// receiver's own clock are used, so clock offsets between nodes do not matter
+var loadClockStart = time.Now()
 
 // Initialize an upstream struct - including allocate input buffer
 func NewUpstream[T tuple.Tuple](
@@ -97,12 +112,20 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 	var err error
 	sleepInterval := upstream.Config.BufferSleepInterval
 
-	// Team 8: report this link's communication time to the sender. Its own
+	// Team 8 (comm off): commented out, not removed
+	// // Team 8: report this link's communication time to the sender. Its own
+	// // goroutine, so it keeps reporting while this loop is blocked on a full
+	// // input buffer (exactly when the report matters). Stops with this routine
+	// done := make(chan struct{})
+	// defer close(done)
+	// go upstream.reportCommToSender(done)
+
+	// Team 8: report this task's idle time to the sender of this link. Its own
 	// goroutine, so it keeps reporting while this loop is blocked on a full
-	// input buffer (exactly when the report matters). Stops with this routine
-	done := make(chan struct{})
-	defer close(done)
-	go upstream.reportCommToSender(done)
+	// input buffer. Stops with this routine
+	loadDone := make(chan struct{})
+	defer close(loadDone)
+	go upstream.reportLoadToSender(loadDone)
 
 	for {
 
@@ -273,9 +296,10 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 			upstream.MetricCollector.UpdateCommunicationLatency(
 				networkConsumeTime.UnixNano() - networkPushTime,
 			)
-			// Team 8: also per link, for the back channel
-			upstream.linkCommNs.Add(networkConsumeTime.UnixNano() - networkPushTime)
-			upstream.linkCommBatches.Add(1)
+			// Team 8 (comm off): commented out, not removed
+			// // Team 8: also per link, for the back channel
+			// upstream.linkCommNs.Add(networkConsumeTime.UnixNano() - networkPushTime)
+			// upstream.linkCommBatches.Add(1)
 
 			// Update the time when the batch was pushed to the input buffer
 			// This includes blocking time if input buffer is full
@@ -313,12 +337,34 @@ func (upstream *Upstream[T]) SupplyInputBuffer(
 	}
 }
 
-// Team 8: back channel, receiving side. Every backChannelInterval, write this
-// link's running communication time totals to the sender. Ends when done is
-// closed or the write fails (the sender closed the connection)
-func (upstream *Upstream[T]) reportCommToSender(done <-chan struct{}) {
-	buf := make([]byte, backChannelMsgSize)
-	ticker := time.NewTicker(backChannelInterval)
+// Team 8 (comm off): commented out, not removed
+// // Team 8: back channel, receiving side. Every backChannelInterval, write this
+// // link's running communication time totals to the sender. Ends when done is
+// // closed or the write fails (the sender closed the connection)
+// func (upstream *Upstream[T]) reportCommToSender(done <-chan struct{}) {
+// 	buf := make([]byte, backChannelMsgSize)
+// 	ticker := time.NewTicker(backChannelInterval)
+// 	defer ticker.Stop()
+// 	for {
+// 		select {
+// 		case <-done:
+// 			return
+// 		case <-ticker.C:
+// 		}
+// 		raw.MarshalInt64(upstream.linkCommNs.Load(), buf)
+// 		raw.MarshalInt64(upstream.linkCommBatches.Load(), buf[8:])
+// 		if err := WriteAll(upstream.Connection, buf); err != nil {
+// 			return
+// 		}
+// 	}
+// }
+
+// Team 8: load report, receiving side. Every loadReportInterval, write this
+// task's running idle total and the receiver's clock to the sender. Ends when
+// done is closed or the write fails (the sender closed the connection)
+func (upstream *Upstream[T]) reportLoadToSender(done <-chan struct{}) {
+	buf := make([]byte, loadReportMsgSize)
+	ticker := time.NewTicker(loadReportInterval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -326,8 +372,8 @@ func (upstream *Upstream[T]) reportCommToSender(done <-chan struct{}) {
 			return
 		case <-ticker.C:
 		}
-		raw.MarshalInt64(upstream.linkCommNs.Load(), buf)
-		raw.MarshalInt64(upstream.linkCommBatches.Load(), buf[8:])
+		raw.MarshalInt64(upstream.MetricCollector.IdleTotalNs(), buf)
+		raw.MarshalInt64(time.Since(loadClockStart).Nanoseconds(), buf[8:])
 		if err := WriteAll(upstream.Connection, buf); err != nil {
 			return
 		}

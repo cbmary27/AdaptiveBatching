@@ -1,10 +1,15 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"flag"
+	"fmt"
 	"log"
 	"math/rand/v2"
+	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/CS-551/HoloStream/api/collector"
@@ -42,6 +47,12 @@ func main() {
 	devices := flag.Int64("devices", 10000, "number of devices (keys)")
 	seed := flag.Uint64("seed", 1, "random seed")
 	phasesStr := flag.String("phases", "10000:60s", "rate:duration[:share@device],... (records/s)")
+	// Team 8: file mode for the experiment harness (scripts/experiments):
+	// write -records readings to -out instead of sending them to Kafka;
+	// benchProducer then replays the file at the harness's rates
+	out := flag.String("out", "", "write readings to this CSV file instead of Kafka (harness mode)")
+	records := flag.Int64("records", 500000, "readings to write with -out")
+	hot := flag.String("hot", "", "with -out: share@device of readings from one hot device, e.g. 0.8@2 (empty = uniform)")
 	flag.Parse()
 
 	phases, err := skew.ParsePhases(*phasesStr)
@@ -66,6 +77,12 @@ func main() {
 			hPa:      1000 + 25*rnd.Float64(),
 			battery:  3.3 + 0.8*rnd.Float64(),
 		}
+	}
+	if *out != "" {
+		if err := writeReadings(*out, *records, *hot, *devices, rnd, base); err != nil {
+			log.Fatalf("-out: %v", err)
+		}
+		return
 	}
 	log.Printf("[WORKLOAD] %d devices, phases %s", *devices, *phasesStr)
 
@@ -148,4 +165,53 @@ func reading(buf []byte, rnd *rand.Rand, device int64, b baseline, tsMs int64) [
 	buf = append(buf, ',')
 	buf = strconv.AppendFloat(buf, battery, 'f', 3, 64)
 	return buf
+}
+
+// Team 8: harness file mode. A header line (benchProducer skips the first
+// line), then n readings: a share of them from the hot device, the rest from
+// all devices uniformly, mixed randomly. The timestamps in the lines are not
+// used for latency: benchProducer stamps each record when it sends it
+func writeReadings(path string, n int64, hot string, devices int64, rnd *rand.Rand, base []baseline) error {
+	var share float64
+	var hotDev int64
+	if hot != "" {
+		s, d, ok := strings.Cut(hot, "@")
+		var err1, err2 error
+		share, err1 = strconv.ParseFloat(s, 64)
+		hotDev, err2 = strconv.ParseInt(d, 10, 64)
+		if !ok || err1 != nil || err2 != nil || share < 0 || share > 1 || hotDev < 0 || hotDev >= devices {
+			return fmt.Errorf("-hot %q: want share@device, share 0..1, device below -devices", hot)
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	w := bufio.NewWriter(f)
+	w.WriteString("deviceId,timestamp_ms,temperature_F,humidity_pct,pressure_hPa,battery_V\n")
+	buf := make([]byte, 0, 64)
+	ts := time.Now().UnixMilli()
+	var bad int64
+	for i := int64(0); i < n; i++ {
+		device := rnd.Int64N(devices)
+		if share > 0 && rnd.Float64() < share {
+			device = hotDev
+		}
+		buf = reading(buf[:0], rnd, device, base[device], ts+i)
+		if bytes.Contains(buf, []byte(",150.00,")) { // impossible humidity: parse drops it
+			bad++
+		}
+		w.Write(buf)
+		w.WriteByte('\n')
+	}
+	if err := w.Flush(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	log.Printf("[WORKLOAD] wrote %d readings to %s (hot %q), %d impossible -> selectivity %.4f",
+		n, path, hot, bad, 1-float64(bad)/float64(n))
+	return nil
 }

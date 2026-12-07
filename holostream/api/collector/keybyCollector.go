@@ -110,6 +110,10 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 	c.startBatchRateController(true) // Team 8: batch rate controller (HOLO_CONTROLLER=batchrate), one size per channel
 
 	c.startTestChannelSizes() // Team 8: TEST ONLY (HOLO_CHANNEL_SIZES)
+
+	// Team 8: busy controller (off unless HOLO_BUSY_CONTROLLER is set), one
+	// size per channel
+	c.startBusyController(true, para.WorkerID)
 }
 
 // Implement Collector interface - consume the resulting record

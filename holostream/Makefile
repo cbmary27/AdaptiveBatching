@@ -40,6 +40,11 @@ build_bench_producer: cmd/benchProducer/benchProducer.go
 build_skew_producer: batchExperiments/skewPipeline/producer/producer.go
 	go build -o ./bin/skewProducer ./batchExperiments/skewPipeline/producer
 
+# Team 8: readings file for the experiment harness (scripts/experiments/pipelines/skew.env)
+skew_data: build_skew_producer
+	mkdir -p data
+	./bin/skewProducer -out data/skew_hot80.csv -records 500000 -devices 10000 -hot 0.8@2
+
 # Build gRPC
 pb: $(PROTO_FILES)
 	protoc \

@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"sort"
+	// "sort" // Team 8: only used by logSinkLatency (commented out below)
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/CS-551/HoloStream/batchExperiments/benchkit"
 )
 
 // Team 8: env knobs, the rate phases (shared with the producer) and the
@@ -95,17 +97,22 @@ func ParsePhases(s string) ([]Phase, error) {
 // where C is the sum of all reading counts received. The first 10
 // violations are logged one by one
 func newLatencySink() func(in *Stats) {
-	var lat []int64
-	var total int64
-	last := time.Now()
+	// var lat []int64
+	// var total int64
+	// last := time.Now()
+	// Team 8: latency through benchkit, the same as the other benchmark
+	// pipelines: [SINK] plus [SINKHIST] histograms, so the experiment harness
+	// gets exact percentiles
+	lat := benchkit.NewLatencySink()
 
 	lastCount := make(map[int64]int64) // device ID -> last reading count seen
 	var violations, checksum, anomalies int64
 	lastCheck := time.Now()
 
 	return func(in *Stats) {
-		lat = append(lat, time.Now().UnixNano()-in.V1)
-		total++
+		// lat = append(lat, time.Now().UnixNano()-in.V1)
+		// total++
+		lat.Observe(in.V1)
 
 		if want := lastCount[in.V2] + 1; in.V3 != want {
 			violations++
@@ -119,27 +126,32 @@ func newLatencySink() func(in *Stats) {
 			anomalies++
 		}
 
-		if time.Since(last) >= time.Second {
-			logSinkLatency(lat, total)
-			lat = lat[:0]
-			last = time.Now()
-		}
+		// if time.Since(last) >= time.Second {
+		// 	logSinkLatency(lat, total)
+		// 	lat = lat[:0]
+		// 	last = time.Now()
+		// }
 		if time.Since(lastCheck) >= 10*time.Second {
 			log.Printf("[CHECK] records %d, devices %d, anomalies %d, violations %d, checksum %d\n",
-				total, len(lastCount), anomalies, violations, checksum)
+				lat.Total(), len(lastCount), anomalies, violations, checksum)
+			// Team 8: the same in the format the experiment harness reads
+			// (analyze.read_check), devices counted as "routes"
+			log.Printf("[CHECK] records %d, routes %d, violations %d, checksum %d\n",
+				lat.Total(), len(lastCount), violations, checksum)
 			lastCheck = time.Now()
 		}
 	}
 }
 
-func logSinkLatency(lat []int64, total int64) {
-	if len(lat) == 0 {
-		return
-	}
-	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
-	q := func(p float64) float64 {
-		return float64(lat[int(p*float64(len(lat)-1))]) / 1e6
-	}
-	log.Printf("[SINK] %d,%d,%d,%.2f,%.2f,%.2f\n",
-		time.Now().UnixMilli(), len(lat), total, q(0.50), q(0.99), q(1.0))
-}
+// Team 8: replaced by benchkit.LatencySink (see newLatencySink)
+// func logSinkLatency(lat []int64, total int64) {
+// 	if len(lat) == 0 {
+// 		return
+// 	}
+// 	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
+// 	q := func(p float64) float64 {
+// 		return float64(lat[int(p*float64(len(lat)-1))]) / 1e6
+// 	}
+// 	log.Printf("[SINK] %d,%d,%d,%.2f,%.2f,%.2f\n",
+// 		time.Now().UnixMilli(), len(lat), total, q(0.50), q(0.99), q(1.0))
+// }
