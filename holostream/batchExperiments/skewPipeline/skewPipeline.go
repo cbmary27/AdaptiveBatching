@@ -182,10 +182,19 @@ var (
 	aggRecords   atomic.Int64
 	aggAnomalies atomic.Int64
 	aggLogOnce   sync.Once
+	aggWork      = envInt("HOLO_AGG_WORK", 0)
 )
 
 func updateDevice(r *Reading, state *stateType.ValueState[*devState]) *Stats {
 	aggLogOnce.Do(startAggLog)
+
+	if aggWork > 0 {
+		x := r.V4
+		for i := 0; i < aggWork; i++ {
+			x = math.Sqrt(x*x + 1) // real CPU work the compiler can't skip
+		}
+		r.V7 += x * 0 // use x so it isn't optimized away
+	}
 
 	s, ok := state.Get()
 	if !ok {
