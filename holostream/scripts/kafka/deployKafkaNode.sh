@@ -1,6 +1,12 @@
-#Note: This script is designed to run kafka in KRaft mode.
-#Note: You need any default Java version installed on your system
 #!/usr/bin/env bash
+set -euo pipefail
+fail() { echo "Kafka setup: $*" >&2; exit 1; }
+MODE=${1:-local}
+# Preserve explicit broker-list invocation for existing Linux deployments.
+if [[ "$MODE" != local && "$MODE" != cloudlab ]]; then
+    [[ "$MODE" =~ ^[0-9.,]+$ ]] || fail 'Use local, cloudlab, or an explicit comma-separated IPv4 broker list.'
+    [[ $(uname -s) == Linux ]] || fail 'Explicit multi-broker deployment requires Linux; use local on macOS.'
+    legacy_deploy() {
 set -euxo pipefail
 
 # Define Kafka version and download URL
@@ -8,7 +14,7 @@ KAFKA_VERSION="3.9.0/kafka_2.13-3.9.0.tgz"
 KAFKA_PKG="kafka_2.13-3.9.0.tgz"
 KAFKA_DIR="kafka_2.13-3.9.0"
 BROKER_IPS=$(echo "$*" | tr -d ' ')
-KAFKA_DOWNLOAD_URL="https://dlcdn.apache.org/kafka/$KAFKA_VERSION"
+KAFKA_DOWNLOAD_URL="https://archive.apache.org/dist/kafka/$KAFKA_VERSION"
 CONFIG="config/kraft/reconfig-server.properties"
 
 # Download & extract Kafka if needed
@@ -21,6 +27,7 @@ if [ ! -d "$KAFKA_DIR" ]; then
     tar -xzf $KAFKA_PKG
 fi
 cd "$KAFKA_DIR"
+[ -f "$CONFIG" ] || cp config/kraft/server.properties "$CONFIG"
 
 IFS=',' read -ra IPS <<< "$BROKER_IPS"
 
@@ -100,10 +107,66 @@ echo "Setting advertised.listeners to IP: $CURRENT_IP"
 sed -i "s|^listeners=.*|listeners=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093|" "$CONFIG"
 
 # set 'advertised.listeners='
-sed -i "s|^advertised.listeners=.*|advertised.listeners=PLAINTEXT://${CURRENT_IP}:9092,CONTROLLER://${CURRENT_IP}:9093|" "$CONFIG"
+sed -i "s|^advertised.listeners=.*|advertised.listeners=PLAINTEXT://${CURRENT_IP}:9092|" "$CONFIG"
 
 echo ">>> Current listener configuration in $CONFIG:"
 grep -E "^listeners=|^advertised.listeners=" "$CONFIG"
 
 echo ">>> Starting Kafka server in KRaft mode"
 bin/kafka-server-start.sh "$CONFIG"
+    }
+    legacy_deploy "$@"
+    exit
+fi
+VERSION=3.9.0
+KAFKA_HOME=${KAFKA_HOME:-$HOME/kafka_2.13-$VERSION}
+case "$MODE" in local|cloudlab) ;; *) fail 'Usage: deployKafkaNode.sh local|cloudlab';; esac
+case $(uname -s) in Darwin|Linux) ;; *) fail 'Unsupported OS';; esac
+command -v java >/dev/null && java -version >/dev/null 2>&1 || fail 'Install Java 17 (macOS: brew install openjdk@17; Ubuntu: sudo apt-get install openjdk-17-jre-headless), then rerun.'
+command -v python3 >/dev/null || fail 'Install Python 3 and rerun.'
+command -v nc >/dev/null || fail 'Install netcat and rerun.'
+if [[ ! -x "$KAFKA_HOME/bin/kafka-topics.sh" ]]; then
+    command -v curl >/dev/null || fail 'Install curl and rerun.'
+    archive=$(mktemp)
+    curl -fL --retry 2 "https://archive.apache.org/dist/kafka/$VERSION/kafka_2.13-$VERSION.tgz" -o "$archive" || { rm -f "$archive"; fail 'Download failed; check network and disk space.'; }
+    mkdir -p "$KAFKA_HOME"
+    tar -xzf "$archive" --strip-components=1 -C "$KAFKA_HOME" || { rm -f "$archive"; fail 'Extraction failed; check disk space and permissions.'; }
+    rm -f "$archive"
+fi
+BIN="$KAFKA_HOME/bin"
+ready() { "$BIN/kafka-topics.sh" --bootstrap-server localhost:9092 --command-config "$CLIENT_CONFIG" --list >/dev/null 2>&1; }
+CLIENT_CONFIG=$(mktemp)
+trap 'rm -f "$CLIENT_CONFIG"' EXIT
+printf 'request.timeout.ms=3000\ndefault.api.timeout.ms=5000\n' > "$CLIENT_CONFIG"
+if nc -z localhost 9092 2>/dev/null; then
+    ready || fail 'Port 9092 is occupied but Kafka did not respond. Inspect the existing service; no changes made.'
+    echo 'Kafka already running. Reusing existing broker.'
+    if [[ "$MODE" == cloudlab ]]; then echo 'Ensure existing broker advertises the experiment IP if remote clients need Kafka.'; fi
+    exit 0
+fi
+IP=127.0.0.1
+if [[ "$MODE" == cloudlab ]]; then
+    IP=${COORD_IP:-$(python3 -c 'import socket; print(socket.gethostbyname("node0"))' 2>/dev/null || true)}
+    [[ -n "$IP" && "$IP" != 127.* ]] || fail 'Cannot resolve node0 experiment IP. Set COORD_IP to the experiment IPv4 address and rerun.'
+fi
+CONFIG="$KAFKA_HOME/config/kraft/holostream-$MODE.properties"
+DATA=${KAFKA_DATA_DIR:-$HOME/.local/share/holostream-kafka/$MODE}
+mkdir -p "$DATA"
+python3 - "$KAFKA_HOME/config/kraft/server.properties" "$CONFIG" "$IP" "$DATA" "$MODE" <<'PY'
+import sys
+from pathlib import Path
+src,dst,ip,data,mode=sys.argv[1:]
+values={'listeners':f'PLAINTEXT://{"127.0.0.1" if mode=="local" else "0.0.0.0"}:9092,CONTROLLER://{ip}:9093','advertised.listeners':f'PLAINTEXT://{ip}:9092','controller.quorum.voters':f'1@{ip}:9093','log.dirs':data,'message.timestamp.type':'LogAppendTime','auto.create.topics.enable':'true'}
+lines=[line for line in Path(src).read_text().splitlines() if line.split('=',1)[0].strip() not in values]
+Path(dst).write_text('\n'.join(lines+[f'{k}={v}' for k,v in values.items()])+'\n')
+PY
+if [[ ! -f "$DATA/meta.properties" ]]; then
+    [[ -z $(ls -A "$DATA") ]] || fail "Storage $DATA is nonempty but has no metadata; inspect it before proceeding."
+    "$BIN/kafka-storage.sh" format -t "$("$BIN/kafka-storage.sh" random-uuid)" -c "$CONFIG" || fail 'Storage initialization failed.'
+fi
+"$BIN/kafka-server-start.sh" -daemon "$CONFIG" || fail 'Kafka startup failed.'
+for ((i=0;i<15;i++)); do
+    if ready; then echo "Kafka ready at $IP:9092"; exit 0; fi
+    sleep 2
+done
+fail "Kafka did not become ready. Inspect $KAFKA_HOME/logs/server.log and check ports 9092/9093."

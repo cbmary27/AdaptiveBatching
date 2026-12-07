@@ -45,6 +45,11 @@ skew_data: build_skew_producer
 	mkdir -p data
 	./bin/skewProducer -out data/skew_hot80.csv -records 500000 -devices 10000 -hot 0.8@2
 
+# Team 8: two producers (trip + location sides) for the join benchmark
+# (used by scripts/batching/run_join_mn.sh)
+build_join_producer: batchExperiments/joinPipeline/producer/producer.go
+	go build -o ./bin/joinProducer ./batchExperiments/joinPipeline/producer
+
 # Build gRPC
 pb: $(PROTO_FILES)
 	protoc \
