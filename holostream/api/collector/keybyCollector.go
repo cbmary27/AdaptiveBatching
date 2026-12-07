@@ -106,7 +106,8 @@ func (c *KeybyCollector[T, K]) Setup(para *utils.OperatorSetupParas) {
 		c.Lock()
 		defer c.Unlock()
 		return len(c.CurBatches)
-	}) // Team 8: Oz's batch target controller (HOLO_CONTROLLER=batchtarget)
+	}) // Team 8: batch target controller (HOLO_CONTROLLER=batchtarget)
+	c.startBatchRateController(true) // Team 8: batch rate controller (HOLO_CONTROLLER=batchrate), one size per channel
 
 	c.startTestChannelSizes() // Team 8: TEST ONLY (HOLO_CHANNEL_SIZES)
 }
@@ -148,6 +149,7 @@ func (c *KeybyCollector[T, K]) Emit(t tuple.Tuple) {
 		if targetBatch.TotalNumRecords > 0 {
 
 			c.recordFlushSize(flushFull, targetBatch.TotalNumBytes, downstream.BatchSize.Load())
+			downstream.SentBytes.Add(int64(targetBatch.TotalNumBytes)) // Team 8: per-channel rate
 
 			// Flush current batch, push the batch into the output buffer
 			downstream.PushToBuffer(targetBatch)
@@ -289,6 +291,7 @@ func (c *KeybyCollector[T, K]) flushAllPendingBatches(reason flushReason) {
 
 			// c.recordFlush(reason, batch.TotalNumBytes)
 			c.recordFlushSize(reason, batch.TotalNumBytes, c.Downstreams[workerId].BatchSize.Load()) // Team 8: channel's size
+			c.Downstreams[workerId].SentBytes.Add(int64(batch.TotalNumBytes)) // Team 8: per-channel rate
 
 			// Flush the batch
 			c.Downstreams[workerId].PushToBuffer(batch)

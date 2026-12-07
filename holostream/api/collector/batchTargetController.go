@@ -1,4 +1,4 @@
-// Team 8: batch target controller (Oz): picks the batch SIZE from a target
+// Team 8: batch target controller: picks the batch SIZE from a target
 // batch fullness. Off unless HOLO_CONTROLLER=batchtarget.
 // Every interval: new size = current size * f / t, where f is how full the
 // batches were (full + timer flushes) and t the target fill (0 < t < 1).

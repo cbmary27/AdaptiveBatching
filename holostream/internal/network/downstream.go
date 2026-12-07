@@ -34,6 +34,10 @@ type Downstream[T tuple.Tuple] struct {
 
 	// Team 8: batch size of this channel
 	BatchSize atomic.Int64
+
+	// Team 8: bytes flushed into this channel so far (read by the batch
+	// rate controller to get each channel's own input rate)
+	SentBytes atomic.Int64
 }
 
 // Initialize a downstream struct - including allocate output buffer
