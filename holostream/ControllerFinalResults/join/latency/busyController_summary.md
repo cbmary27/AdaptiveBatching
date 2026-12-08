@@ -1,0 +1,37 @@
+# Experiment `join-latency`
+
+- **Pipeline:** `join` (Two taxi projections joined by replay ID; rates count both inputs)
+- **Baseline:** `static`; **policies:** `busy`
+- **Setup:** node0 + node1 node2 node3 node4, local: Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz; node1: Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz; node2: Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz; node3: Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz; node4: Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz
+- **Code:** a6d982a on low-rate-harness
+- **Config overrides (all policies):** none
+- **Reps:** 3 per policy and stage; values are mean ± sample std over the reps
+
+## Step 1: maximum sustainable capacity
+
+Highest input rate (records/s) at which the sink kept up (≥ 95% of the expected rate, p50 not growing, median p50 ≤ 2000 ms), from a fine ramp after a coarse search.
+
+| policy | capacity (rec/s) | vs baseline | reps | values |
+|---|---|---|---|---|
+| `static` | n/a |  | 0 |  |
+| `busy` | n/a |  | 0 |  |
+
+## Step 2: latency at a healthy rate
+
+Constant input of **12500 records/s** = 70% of the baseline's mean capacity, 30 s warm-up, 120 s measured. Percentiles over every record of the measured window (2% histogram buckets).
+
+| policy | p50 ms | p95 ms | p99 ms | mean ms | p99 vs baseline | reps | sustained | correctness |
+|---|---|---|---|---|---|---|---|---|
+| `static` | 375.3 ± 4.3 | 576.7 ± 23.6 | 658.3 ± 34.0 | 387.4 ± 3.8 |  | 3 | 3/3 | 0 violations |
+| `busy` | 30.6 ± 0.0 | 42.8 ± 0.0 | 46.3 ± 0.0 | 31.3 ± 0.0 | -93.0% | 3 | 3/3 | 0 violations |
+
+- `busy` vs baseline (p99): ranges of the reps do not overlap
+
+Raw numbers: `capacity_runs.csv`, `latency_runs.csv`. Each run folder has its logs, `config.yaml`, `env.txt` and `result.json`.
+
+## Figures
+
+![capacity.png](capacity.png)
+![latency.png](latency.png)
+![latency_timeline.png](latency_timeline.png)
+![batch_sizes_busy.png](batch_sizes_busy.png)
