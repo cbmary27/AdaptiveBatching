@@ -34,6 +34,7 @@ SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout
 REMOTE_ROOT=holobench # under the home folder of every remote node
 RUN_ID=$(basename "$(dirname "$OUT")")_$(basename "$OUT")
 
+RUNNER_DIR=$(cd "$(dirname "$0")" && pwd)
 cd "$OUT" || exit 1
 rm -f status STOP
 
@@ -62,9 +63,17 @@ if [[ -z "$KAFKA_TOPICS" ]]; then
         KAFKA_TOPICS="$HOME/kafka_2.13-3.9.0/bin/kafka-topics.sh"
     fi
 fi
+TOPICS=("$TOPIC")
+PRODUCER=("$BIN_DIR/benchProducer")
+if [[ ${HOLO_QUERY:-} == join ]]; then
+    export HOLO_TRIP_TOPIC="$TOPIC-trip" HOLO_LOCATION_TOPIC="$TOPIC-location"
+    TOPICS=("$HOLO_TRIP_TOPIC" "$HOLO_LOCATION_TOPIC")
+    PRODUCER=(python3 "$RUNNER_DIR/join_adapter.py")
+fi
 if command -v "$KAFKA_TOPICS" > /dev/null 2>&1; then
-    "$KAFKA_TOPICS" --bootstrap-server localhost:9092 --create --if-not-exists \
-        --topic "$TOPIC" --partitions 1 > topic.log 2>&1
+    for t in "${TOPICS[@]}"; do
+        "$KAFKA_TOPICS" --bootstrap-server localhost:9092 --create --if-not-exists --topic "$t" --partitions 1 >> topic.log 2>&1 || fail "topic creation failed"
+    done
 else
     echo "WARNING: kafka-topics.sh not found (set KAFKA_TOPICS); relying on auto-topic creation" | tee topic.log
     KAFKA_TOPICS=""
@@ -76,6 +85,7 @@ stop_all() {
     # metric streams as "Error receiving message: ... context canceled"
     pkill -x coordinator 2> /dev/null
     pkill -x benchProducer 2> /dev/null
+    pkill -x joinProducer 2> /dev/null
     for hw in "${REMOTE[@]}"; do
         ssh "${SSH_OPTS[@]}" -n "${hw%%:*}" "pkill -x worker" 2> /dev/null
     done
@@ -137,7 +147,7 @@ grep -q "All tasks deployed and running" coordinator.log || fail "job not deploy
 # phase, so the analysis (which uses the phase times) never counts them.
 sink_lines() { cat worker_local_*.log 2> /dev/null | grep -c '\[SINK\]'; }
 # shellcheck disable=SC2086
-"$BIN_DIR/benchProducer" -topic "$TOPIC" -phases "${PRIME_PHASES:-200:2s}" $PRODUCER_ARGS > prime.log 2>&1 ||
+"${PRODUCER[@]}" -topic "$TOPIC" -phases "${PRIME_PHASES:-200:2s}" $PRODUCER_ARGS > prime.log 2>&1 ||
     fail "priming producer failed (see prime.log)"
 for ((s = 0; s < ${PRIME_WAIT:-120}; s++)); do
     [[ $(sink_lines) -gt 0 ]] && break
@@ -149,7 +159,7 @@ sleep 2
 
 # --- producer ----------------------------------------------------------------
 # shellcheck disable=SC2086 # PRODUCER_ARGS is a list of flags
-"$BIN_DIR/benchProducer" -topic "$TOPIC" -phases "$PHASES" $PRODUCER_ARGS > producer.log 2>&1 &
+"${PRODUCER[@]}" -topic "$TOPIC" -phases "$PHASES" $PRODUCER_ARGS > producer.log 2>&1 &
 PRODUCER_PID=$!
 STOPPED_EARLY=0
 while kill -0 "$PRODUCER_PID" 2> /dev/null; do
@@ -161,6 +171,7 @@ while kill -0 "$PRODUCER_PID" 2> /dev/null; do
     sleep 1
 done
 wait "$PRODUCER_PID" 2> /dev/null
+PRODUCER_RC=$?
 
 # --- drain: wait until the sink has been quiet for 3 s ------------------------
 if [[ $STOPPED_EARLY == 0 ]]; then
@@ -176,6 +187,7 @@ fi
 
 # --- health checks (before stopping everything) -------------------------------
 NOTES=()
+[[ $PRODUCER_RC == 0 || $STOPPED_EARLY == 1 ]] || NOTES+=("producer exit $PRODUCER_RC")
 pgrep -x coordinator > /dev/null || NOTES+=("coordinator died")
 running=$(pgrep -xc worker || true)
 [[ "${running:-0}" == "$LOCAL_WORKERS" ]] || NOTES+=("local workers running at end: ${running:-0}/$LOCAL_WORKERS")
@@ -202,7 +214,9 @@ cat worker_*.log | sed -n 's/.*\[SINKHIST\] //p' > sinkhist.txt
 grep -h '\[CHECK\]' worker_*.log > check.txt 2> /dev/null || true
 
 if [[ -n "$KAFKA_TOPICS" && "$DELETE_TOPIC" == 1 ]]; then
-    "$KAFKA_TOPICS" --bootstrap-server localhost:9092 --delete --topic "$TOPIC" >> topic.log 2>&1 || true
+    for t in "${TOPICS[@]}"; do
+        "$KAFKA_TOPICS" --bootstrap-server localhost:9092 --delete --topic "$t" >> topic.log 2>&1 || true
+    done
 fi
 
 grep -l -i "panic\|fatal" ./*.log > /dev/null 2>&1 && NOTES+=("panic/fatal in: $(grep -l -i 'panic\|fatal' ./*.log | tr '\n' ' ')")

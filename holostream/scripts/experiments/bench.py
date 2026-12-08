@@ -95,6 +95,14 @@ def load_pipeline(name, par_overrides):
         sys.exit("--par: no operator(s) %s in %s" % (", ".join(sorted(unknown)), name))
     p["ops"] = ops
     p["selectivity"] = float(p.get("SELECTIVITY", 1.0))
+    if name == "join":
+        import csv
+        sys.path.insert(0, os.path.join(REPO, "scripts", "batching"))
+        from taxi_expected import expected
+        dataset = os.path.join(REPO, "query/taxi/tripData/taxi_trips.csv")
+        with open(dataset) as f:
+            n = sum(1 for _ in csv.DictReader(f))
+        p["selectivity"] = expected(dataset, n)[0] / (2*n)
     return p
 
 
@@ -209,7 +217,7 @@ def placement(exp, pipe):
     ops = pipe["ops"]
     for k, o in enumerate(ops):
         for _ in range(o["par"]):
-            if k == 0 or k == len(ops) - 1:
+            if k == 0 or k == len(ops) - 1 or o["name"] == "locationSource":
                 tasks.append((o["name"], "local"))
             else:
                 tasks.append((o["name"], exp["nodes"][nxt % len(exp["nodes"])]))
@@ -259,7 +267,7 @@ def do_run(exp, pipe, policy, run_dir, phases, stage, rep, monitor=None):
     for i, a in enumerate(args):  # repo-relative file paths -> absolute
         producer_args.append(os.path.join(REPO, a) if i and args[i - 1] == "-file" else a)
     topic = re.sub(r"[^A-Za-z0-9._-]", "-", "bench-%s-%s-%s" % (
-        exp["name"], os.path.basename(os.path.dirname(run_dir)), os.path.basename(run_dir)))[:200]
+        exp["name"], os.path.basename(os.path.dirname(run_dir)), os.path.basename(run_dir)))[:175] + "-" + __import__("uuid").uuid4().hex[:12]
     env.update(OUT=run_dir, BIN_DIR=os.path.join(exp["dir"], "bin"), PHASES=phases, TOPIC=topic,
                PRODUCER_ARGS=" ".join(shlex.quote(a) for a in producer_args), WORKER_HOSTS=hosts)
     with open(os.path.join(run_dir, "env.txt"), "w") as f:
@@ -420,7 +428,7 @@ def stage_latency(exp, pipe, policies):
         rate = exp["latency_rate_given"]
     else:
         caps = [r["capacity"] for r in analyze.load_results(exp["dir"])
-                if r["stage"] == "capacity-fine" and r["policy"] == exp["baseline"] and r["status"] == "ok"]
+                if r["stage"] == "capacity-fine" and r["policy"] == exp["baseline"] and r["status"] == "ok" and not r.get("note") and not r.get("capacity_lower_bound")]
         if len(caps) < exp["reps"]:
             sys.exit("need %d finished capacity reps of the baseline %s first (have %d)" % (
                 exp["reps"], exp["baseline"], len(caps)))
@@ -489,7 +497,10 @@ def build(exp):
     log("building binaries (go build)")
     out = os.path.join(exp["dir"], "bin")
     os.makedirs(out, exist_ok=True)
-    for b, pkg in BINARIES.items():
+    binaries = dict(BINARIES)
+    if exp["pipeline"] == "join":
+        binaries["joinProducer"] = "./batchExperiments/joinPipeline/producer"
+    for b, pkg in binaries.items():
         r = subprocess.run(["go", "build", "-o", os.path.join(out, b), pkg], cwd=REPO, capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit("go build %s failed:\n%s%s" % (pkg, r.stdout[-3000:], r.stderr[-3000:]))

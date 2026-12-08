@@ -121,6 +121,8 @@ def read_check(run_dir):
         m = re.search(r"records (\d+), routes \d+, violations (\d+)", line)
         if m:
             last = (int(m.group(2)), int(m.group(1)))
+        elif (m := re.search(r"records=(\d+) violations=(\d+) checksum=", line)):
+            last = (int(m.group(2)), int(m.group(1)))
         elif "expected count" in line:
             individual += 1
     if last is None:
