@@ -25,6 +25,16 @@ python3 scripts/spike/spike.py run --name taxi-spike \
     --nodes "node1 node2 node3 node4"
 ```
 
+**Skew.** With `--env HOLO_AGG_WORK=300` the static capacity was ~152k on CloudLab,
+and the producer reached 160k, so `--rate 64000 --peak 160000` overloads both
+policies during the spike. Without the knob the hot aggregate never gets busy enough
+for busy to treat it differently from the cold channels.
+
+    python3 scripts/spike/spike.py run --pipeline skew --policies static,busy \
+        --name skew-spike --rate 64000 --peak 160000 \
+        --env HOLO_AGG_WORK=300 --set MinBatchSize=8192 \
+        --nodes "node1 node2 node3 node4"
+
 - That's 3 policies × 3 reps × about 3.5 min each, so roughly 35 to 40 minutes.
 - Running it again with the same `--name` resumes it and skips the runs that already finished. Failed runs are rerun.
 - `--before / --spike / --after` (s) change the shape, and `--reps` the repetitions. `--set / --env / --par` are passed to every run, as in bench.py.
