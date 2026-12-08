@@ -1,10 +1,13 @@
 package joinPipeline
 
 import (
+	"fmt"
+	"github.com/CS-551/HoloStream/batchExperiments/benchkit"
 	"log"
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -39,6 +42,20 @@ func newSink() func(*Result) {
 				sort.Slice(v, func(i, j int) bool { return v[i] < v[j] })
 			}
 			log.Printf("[SINK] %d,%d,%d,%.2f,%.2f,%.2f", now.UnixMilli(), len(oldest), total, quantile(oldest, .5), quantile(oldest, .99), quantile(oldest, 1))
+			var b strings.Builder
+			prev, count := -1, 0
+			for _, ns := range oldest {
+				k := benchkit.HistBucket(float64(ns) / 1e3)
+				if k != prev {
+					if count > 0 {
+						fmt.Fprintf(&b, "%d:%d,", prev, count)
+					}
+					prev, count = k, 0
+				}
+				count++
+			}
+			fmt.Fprintf(&b, "%d:%d", prev, count)
+			log.Printf("[SINKHIST] %d %s", now.UnixMilli(), b.String())
 			log.Printf("[JOIN_LATENCY] %d,%.2f,%.2f", now.UnixMilli(), quantile(newest, .99), quantile(skew, .99))
 			log.Printf("[CHECK] records=%d violations=%d checksum=%d", total, violations, checksum)
 			oldest = oldest[:0]

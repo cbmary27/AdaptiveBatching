@@ -20,6 +20,7 @@ func main() {
 	phases := flag.String("phases", "10000:60s", "rate:duration,... per stream")
 	startNS := flag.Int64("start-ns", 0, "common Unix nanosecond start")
 	file := flag.String("file", "query/taxi/tripData/taxi_trips.csv", "CSV dataset")
+	startID := flag.Int64("start-id", 0, "first replay ID")
 	flag.Parse()
 	f, err := os.Open(*file)
 	if err != nil {
@@ -61,12 +62,12 @@ func main() {
 			start = time.Unix(0, *startNS)
 			time.Sleep(time.Until(start))
 		}
-		var seq int64
+		seq := *startID
 		var offset time.Duration
 		for i, ph := range ps {
-			n := int64(math.Round(ph.Rate * ph.Duration.Seconds()))
+			actualStart := time.Now()
 			phaseStart := start.Add(offset)
-			log.Printf("[PHASE] %d side=%s rate=%.0f duration=%s target=%d", i+1, *side, ph.Rate, ph.Duration, n)
+			log.Printf("[PHASE] %d/%d start unix_ms=%d rate=%.3f", i+1, len(ps), actualStart.UnixMilli(), ph.Rate)
 			var sent int64
 			for elapsed := time.Duration(0); elapsed < ph.Duration; {
 				elapsed = min(elapsed+10*time.Millisecond, ph.Duration)
@@ -78,9 +79,11 @@ func main() {
 					sent++
 				}
 			}
+			end := time.Now()
+			log.Printf("[PHASE] %d/%d end unix_ms=%d rate=%.3f sent=%d achieved=%.3f", i+1, len(ps), end.UnixMilli(), ph.Rate, sent, float64(sent)/max(end.Sub(actualStart).Seconds(), end.Sub(phaseStart).Seconds(), ph.Duration.Seconds()))
 			offset += ph.Duration
 		}
-		log.Printf("[WORKLOAD] side=%s records_emitted=%d elapsed=%s", *side, seq, time.Since(start))
+		log.Printf("[WORKLOAD] side=%s records_emitted=%d elapsed=%s", *side, seq-*startID, time.Since(start))
 	})
 	p.Run()
 }
