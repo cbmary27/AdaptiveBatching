@@ -1,4 +1,3 @@
-
 ###############################################################################
 #                                 Basic Config                                #
 ###############################################################################
@@ -39,6 +38,9 @@ PreAllocatedBatchInitCapacity: 2000
 
 # Enable pending batch timeout flush
 EnablePendingBatchTimeout: true
+
+# Enable adaptive timeout controller (independent of timeout flushing)
+EnableAdaptiveTimeoutController: false
 
 # Collector pending batch timeout flush interval
 # This is only used when EnablePendingBatchTimeout is true

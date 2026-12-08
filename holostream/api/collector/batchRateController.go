@@ -145,6 +145,11 @@ func (c *CollectorBase[T]) startBatchRateController(perChannel bool) {
 	if os.Getenv("HOLO_CONTROLLER") != "batchrate" {
 		return
 	}
+	// Team 8: the busy controller also sets batch sizes; two controllers on the
+	// same collector would fight, so refuse to start instead of mixing them
+	if os.Getenv("HOLO_BUSY_CONTROLLER") != "" {
+		log.Fatalf("[BATCHRATE] %s: HOLO_CONTROLLER=batchrate and HOLO_BUSY_CONTROLLER are both set; enable only one batch size controller", c.OperatorName)
+	}
 	adaptive := os.Getenv("HOLO_BATCH_RATE_ADAPT") == "1"
 	var start fillTime
 	if adaptive {

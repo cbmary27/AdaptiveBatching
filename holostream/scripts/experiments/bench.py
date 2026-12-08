@@ -145,8 +145,22 @@ def resolve(host):
     return out
 
 
-HW_CMD = ("echo \"$(hostname)|$(nproc)|$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)|"
+LINUX_HW_CMD = ("echo \"$(hostname)|$(nproc)|$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)|"
           "$(awk '/MemTotal/ {printf \"%.0f\", $2/1048576}' /proc/meminfo)\"")
+
+MAC_HW_CMD = (
+    'echo "$(hostname)|$(sysctl -n hw.logicalcpu)|'
+    '$(sysctl -n machdep.cpu.brand_string)|'
+    '$(sysctl -n hw.memsize | awk \'{printf "%.0f", $1/1073741824}\')"'
+)
+
+HW_CMD = (
+    'if [ "$(uname -s)" = "Darwin" ]; then '
+    + MAC_HW_CMD
+    + '; else '
+    + LINUX_HW_CMD
+    + '; fi'
+)
 
 
 def hardware(nodes):

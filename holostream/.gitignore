@@ -1,3 +1,4 @@
+
 # Binary file
 bin/
 
@@ -15,3 +16,4 @@ __pycache__/
 
 # Results folder
 results/logs/
+logs/
