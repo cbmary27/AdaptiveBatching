@@ -32,7 +32,7 @@ for busy to treat it differently from the cold channels.
 
     python3 scripts/spike/spike.py run --pipeline skew --policies static,busy \
         --name skew-spike --rate 64000 --peak 160000 \
-        --env HOLO_AGG_WORK=300 --set MinBatchSize=8192 \
+        --env HOLO_AGG_WORK=300 \
         --nodes "node1 node2 node3 node4"
 
 - That's 3 policies × 3 reps × about 3.5 min each, so roughly 35 to 40 minutes.
