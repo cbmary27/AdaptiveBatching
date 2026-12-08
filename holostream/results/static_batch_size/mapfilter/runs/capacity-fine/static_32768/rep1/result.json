@@ -1,0 +1,91 @@
+{
+ "stage": "capacity-fine",
+ "policy": "static:32768",
+ "rep": 1,
+ "phases": "2550:15s,4080:20s,4960:20s,5840:20s,6720:20s,7600:20s",
+ "status": "ok",
+ "run_dir": "runs/capacity-fine/static_32768/rep1",
+ "selectivity": 0.5,
+ "settle_secs": 5,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "steps": [
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 2045.2,
+   "expected_rate": 2040.0,
+   "keep_up_ratio": 1.0026,
+   "p50_median_ms": 184.13,
+   "p50_growth_ms": 6.4,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 4080.0,
+   "achieved": 4080.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 2513.5,
+   "expected_rate": 2480.0,
+   "keep_up_ratio": 1.0135,
+   "p50_median_ms": 132.69,
+   "p50_growth_ms": 8.5,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 4960.0,
+   "achieved": 4960.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 2939.3,
+   "expected_rate": 2920.0,
+   "keep_up_ratio": 1.0066,
+   "p50_median_ms": 100.68,
+   "p50_growth_ms": -2.3,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 5840.0,
+   "achieved": 5840.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 3368.2,
+   "expected_rate": 3360.0,
+   "keep_up_ratio": 1.0024,
+   "p50_median_ms": 111.71,
+   "p50_growth_ms": -1.5,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 6720.0,
+   "achieved": 6720.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 14,
+   "out_rate": 3612.2,
+   "expected_rate": 3800.0,
+   "keep_up_ratio": 0.9506,
+   "p50_median_ms": 99.66,
+   "p50_growth_ms": -4.2,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 7600.0,
+   "achieved": 7600.0
+  }
+ ],
+ "capacity": 7600.0,
+ "capacity_lower_bound": true
+}

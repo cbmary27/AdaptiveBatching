@@ -1,0 +1,63 @@
+{
+ "stage": "capacity-fine",
+ "policy": "static:65536",
+ "rep": 1,
+ "phases": "7600:15s,12160:20s,14820:20s,17480:20s,20140:20s,22800:20s",
+ "status": "ok",
+ "run_dir": "runs/capacity-fine/static_65536/rep1",
+ "selectivity": 0.4834359913434327,
+ "settle_secs": 5,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "steps": [
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 14,
+   "out_rate": 5994.5,
+   "expected_rate": 5878.3,
+   "keep_up_ratio": 1.0198,
+   "p50_median_ms": 642.6,
+   "p50_growth_ms": -17.7,
+   "p50_growth_allowed_ms": 321.3,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 12160.0,
+   "achieved": 12159.484
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 14,
+   "out_rate": 7355.9,
+   "expected_rate": 7164.3,
+   "keep_up_ratio": 1.0267,
+   "p50_median_ms": 544.42,
+   "p50_growth_ms": 6.5,
+   "p50_growth_allowed_ms": 272.2,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 14820.0,
+   "achieved": 14819.63
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 13,
+   "out_rate": 8023.5,
+   "expected_rate": 8450.2,
+   "keep_up_ratio": 0.9495,
+   "p50_median_ms": 485.81,
+   "p50_growth_ms": 21.5,
+   "p50_growth_allowed_ms": 242.9,
+   "verdict": "fail",
+   "reason": "sink rate 8024 < 95% of expected 8450",
+   "rate": 17480.0,
+   "achieved": 17479.514
+  }
+ ],
+ "capacity": 14820.0,
+ "capacity_lower_bound": false
+}

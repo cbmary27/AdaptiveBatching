@@ -1,0 +1,36 @@
+{
+ "stage": "latency",
+ "policy": "static:65536",
+ "rep": 3,
+ "phases": "6100:80s",
+ "status": "ok",
+ "run_dir": "runs/latency/static_65536/rep3",
+ "selectivity": 1.0,
+ "settle_secs": 5,
+ "judge": {
+  "window_s": 60.0,
+  "seconds_with_data": 60,
+  "out_rate": 6134.0,
+  "expected_rate": 6100.0,
+  "keep_up_ratio": 1.0056,
+  "p50_median_ms": 297.74,
+  "p50_growth_ms": 4.8,
+  "p50_growth_allowed_ms": 200.0,
+  "verdict": "pass",
+  "reason": ""
+ },
+ "sustained": true,
+ "rate": 6100,
+ "latency": {
+  "count": 368049,
+  "approx": false,
+  "mean_ms": 299.19,
+  "p50_ms": 297.86,
+  "p95_ms": 385.31,
+  "p99_ms": 400.88,
+  "p999_ms": 408.9,
+  "max_ms": 442.6
+ },
+ "delivered_ratio": 0.9933,
+ "check_violations": null
+}

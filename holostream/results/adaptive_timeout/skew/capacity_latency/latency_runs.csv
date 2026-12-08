@@ -1,0 +1,7 @@
+policy,rep,status,rate_rps,sustained,out_rate,delivered_ratio,check_violations,p50_ms,p95_ms,p99_ms,p999_ms,mean_ms,max_ms,count,run_dir
+static,1,ok,106200,True,106512.6,1.0,0,35.09,158.05,221.31,280.68,50.54,348.99,12781512,runs/latency/static/rep1
+static,2,ok,106200,True,106525.4,1.0,0,35.09,158.05,221.31,280.68,50.52,342.15,12783044,runs/latency/static/rep2
+static,3,ok,106200,True,106496.7,1.0,0,35.79,158.05,221.31,280.68,50.8,377.76,12779606,runs/latency/static/rep3
+timeout,1,ok,106200,True,106396.5,0.9958,0,36.51,57.57,73.01,83.87,38.27,100.23,12767691,runs/latency/timeout/rep1
+timeout,2,ok,106200,True,106397.7,0.9959,0,36.51,56.44,73.01,89.0,38.07,108.49,12767836,runs/latency/timeout/rep2
+timeout,3,ok,106200,True,106416.1,0.9958,0,36.51,56.44,73.01,90.78,38.36,112.88,12769933,runs/latency/timeout/rep3

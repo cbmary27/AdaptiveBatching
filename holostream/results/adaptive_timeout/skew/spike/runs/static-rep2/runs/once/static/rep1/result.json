@@ -1,0 +1,17 @@
+{
+ "stage": "once",
+ "policy": "static",
+ "rep": 1,
+ "phases": "75800:60s,182000:15s,75800:90s",
+ "status": "failed: coordinator died;local workers running at end: 0/2;node1 workers running at end: 0/2;node2 workers running at end: 0/1;node3 workers running at end: 0/1;node4 workers running at end: 0/1;",
+ "run_dir": "runs/once/static/rep1",
+ "selectivity": 0.9995,
+ "settle_secs": 10,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ }
+}

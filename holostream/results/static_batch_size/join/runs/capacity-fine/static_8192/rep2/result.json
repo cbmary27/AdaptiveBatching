@@ -1,0 +1,91 @@
+{
+ "stage": "capacity-fine",
+ "policy": "static:8192",
+ "rep": 2,
+ "phases": "7600:15s,12160:20s,14820:20s,17480:20s,20140:20s,22800:20s",
+ "status": "ok",
+ "run_dir": "runs/capacity-fine/static_8192/rep2",
+ "selectivity": 0.4834359913434327,
+ "settle_secs": 5,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "steps": [
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 14,
+   "out_rate": 5601.9,
+   "expected_rate": 5878.4,
+   "keep_up_ratio": 0.953,
+   "p50_median_ms": 117.43,
+   "p50_growth_ms": 6.6,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 12160.0,
+   "achieved": 12159.668
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 7280.8,
+   "expected_rate": 7164.0,
+   "keep_up_ratio": 1.0163,
+   "p50_median_ms": 100.68,
+   "p50_growth_ms": 2.0,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 14820.0,
+   "achieved": 14818.91
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 8608.1,
+   "expected_rate": 8450.2,
+   "keep_up_ratio": 1.0187,
+   "p50_median_ms": 90.98,
+   "p50_growth_ms": -0.4,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 17480.0,
+   "achieved": 17479.4
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 9906.1,
+   "expected_rate": 9736.0,
+   "keep_up_ratio": 1.0175,
+   "p50_median_ms": 112.56,
+   "p50_growth_ms": -27.5,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 20140.0,
+   "achieved": 20139.182
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 9018.6,
+   "expected_rate": 11022.0,
+   "keep_up_ratio": 0.8182,
+   "p50_median_ms": 2749.04,
+   "p50_growth_ms": 2885.7,
+   "p50_growth_allowed_ms": 1374.5,
+   "verdict": "fail",
+   "reason": "sink rate 9019 < 95% of expected 11022; p50 grew 2886 ms (allowed 1375); median p50 2749 ms > cap 2000",
+   "rate": 22800.0,
+   "achieved": 22799.29
+  }
+ ],
+ "capacity": 20140.0,
+ "capacity_lower_bound": false
+}

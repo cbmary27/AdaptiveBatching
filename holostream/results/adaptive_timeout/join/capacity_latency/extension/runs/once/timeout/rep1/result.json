@@ -1,0 +1,17 @@
+{
+ "stage": "once",
+ "policy": "timeout",
+ "rep": 1,
+ "phases": "8150:20s,19570:30s,21200:30s,23000:30s,25000:30s,28000:30s,31000:30s",
+ "status": "ok",
+ "run_dir": "runs/once/timeout/rep1",
+ "selectivity": 0.4834359913434327,
+ "settle_secs": 10,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ }
+}

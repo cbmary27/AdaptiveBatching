@@ -1,0 +1,91 @@
+{
+ "stage": "capacity-fine",
+ "policy": "static:65536",
+ "rep": 1,
+ "phases": "56950:15s,91120:20s,111060:20s,131010:20s,150960:20s,170900:20s",
+ "status": "ok",
+ "run_dir": "runs/capacity-fine/static_65536/rep1",
+ "selectivity": 0.9995,
+ "settle_secs": 5,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "steps": [
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 91807.7,
+   "expected_rate": 91075.4,
+   "keep_up_ratio": 1.008,
+   "p50_median_ms": 55.88,
+   "p50_growth_ms": -0.5,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 91120.0,
+   "achieved": 91121.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 111751.4,
+   "expected_rate": 111004.5,
+   "keep_up_ratio": 1.0067,
+   "p50_median_ms": 54.78,
+   "p50_growth_ms": 0.1,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 111060.0,
+   "achieved": 111060.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 131585.1,
+   "expected_rate": 130947.5,
+   "keep_up_ratio": 1.0049,
+   "p50_median_ms": 53.03,
+   "p50_growth_ms": 0.5,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 131010.0,
+   "achieved": 131013.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 151699.1,
+   "expected_rate": 150881.5,
+   "keep_up_ratio": 1.0054,
+   "p50_median_ms": 85.55,
+   "p50_growth_ms": -5.5,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 150960.0,
+   "achieved": 150957.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 153323.8,
+   "expected_rate": 170822.5,
+   "keep_up_ratio": 0.8976,
+   "p50_median_ms": 1633.96,
+   "p50_growth_ms": 1410.5,
+   "p50_growth_allowed_ms": 817.0,
+   "verdict": "fail",
+   "reason": "sink rate 153324 < 95% of expected 170823; p50 grew 1410 ms (allowed 817)",
+   "rate": 170900.0,
+   "achieved": 170908.0
+  }
+ ],
+ "capacity": 150960.0,
+ "capacity_lower_bound": false
+}

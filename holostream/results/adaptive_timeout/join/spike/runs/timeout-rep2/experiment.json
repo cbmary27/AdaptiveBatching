@@ -1,0 +1,103 @@
+{
+ "name": "timeout-rep2",
+ "kind": "once",
+ "created": "2026-12-07T19:55:48",
+ "pipeline": "join",
+ "pipeline_description": "Two taxi projections joined by replay ID; rates count both inputs",
+ "parallelism": {
+  "tripSource": 1,
+  "locationSource": 1,
+  "parseTrips": 1,
+  "parseLocations": 1,
+  "validateTrips": 1,
+  "validateLocations": 1,
+  "join": 2,
+  "reconcile": 1,
+  "sink": 1
+ },
+ "par_overrides": {},
+ "baseline": "static",
+ "policies": [
+  "static",
+  "timeout"
+ ],
+ "config_overrides": {
+  "BatchSize": "32768",
+  "MaxBatchSize": "32768",
+  "EnablePendingBatchTimeout": "true",
+  "PendingBatchTimeoutInterval": "200ms",
+  "MinPendingBatchTimeout": "10ms",
+  "MaxPendingBatchTimeout": "200ms",
+  "EnableAdaptiveTimeoutController": "false"
+ },
+ "extra_env": {},
+ "nodes": [
+  "node1",
+  "node2",
+  "node3",
+  "node4"
+ ],
+ "reps": 1,
+ "capacity_start": 2000.0,
+ "capacity_max": 400000.0,
+ "coarse_growth": 1.3,
+ "fine_steps": 6,
+ "step_secs": 30,
+ "fine_warmup_secs": 20,
+ "settle_secs": 10,
+ "healthy_fraction": 0.7,
+ "warmup_secs": 30,
+ "measure_secs": 120,
+ "latency_rate_given": null,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "command": "/users/Nanda003/Fall26-Team-8/holostream/scripts/experiments/bench.py once --policy timeout --phases 9900:60s,23800:15s,9900:90s --pipeline join --results /users/Nanda003/Fall26-Team-8/holostream/results/timeout-queue-20261207-160548/join-spike/runs --name timeout-rep2 --nodes 'node1 node2 node3 node4' --set BatchSize=32768 --set MaxBatchSize=32768 --set EnablePendingBatchTimeout=true --set PendingBatchTimeoutInterval=200ms --set MinPendingBatchTimeout=10ms --set MaxPendingBatchTimeout=200ms --set EnableAdaptiveTimeoutController=false",
+ "coord_ip": "10.10.1.1",
+ "node_ips": {
+  "node1": "10.10.1.2",
+  "node2": "10.10.1.3",
+  "node3": "10.10.1.4",
+  "node4": "10.10.1.5"
+ },
+ "hardware": {
+  "hosts": {
+   "local": {
+    "hostname": "node0.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node1": {
+    "hostname": "node1.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node2": {
+    "hostname": "node2.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node3": {
+    "hostname": "node3.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node4": {
+    "hostname": "node4.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   }
+  },
+  "git": "b3e46ee on timeout-final-experiments (+2 uncommitted changes)"
+ },
+ "retry_failed": false
+}

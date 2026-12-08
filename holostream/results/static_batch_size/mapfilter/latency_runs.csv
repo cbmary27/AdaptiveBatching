@@ -1,0 +1,13 @@
+policy,rep,status,rate_rps,sustained,out_rate,delivered_ratio,check_violations,p50_ms,p95_ms,p99_ms,p999_ms,mean_ms,max_ms,count,run_dir
+static:16384,1,ok,4900,True,2465.1,0.9936,,74.47,112.88,124.62,124.62,74.0,137.59,147906,runs/latency/static_16384/rep1
+static:16384,2,ok,4900,True,2456.9,0.9917,,75.96,112.88,124.62,127.12,76.23,134.9,147419,runs/latency/static_16384/rep2
+static:16384,3,ok,4900,True,2464.3,0.994,,73.01,110.66,122.18,124.62,73.38,132.25,147861,runs/latency/static_16384/rep3
+static:32768,1,ok,4900,True,2456.7,0.9995,,127.12,204.46,225.74,244.35,129.96,249.23,147402,runs/latency/static_32768/rep1
+static:32768,2,ok,4900,True,2472.4,0.9943,,146.02,200.45,221.31,234.86,146.04,244.35,148344,runs/latency/static_32768/rep2
+static:32768,3,ok,4900,True,2472.8,0.9946,,148.94,196.52,204.46,221.31,147.17,234.86,148370,runs/latency/static_32768/rep3
+static:65536,1,ok,4900,True,2464.5,0.9924,,269.78,363.09,370.35,377.76,270.2,385.31,147875,runs/latency/static_65536/rep1
+static:65536,2,ok,4900,True,2456.6,0.9995,,269.78,355.97,370.35,370.35,267.21,377.76,147400,runs/latency/static_65536/rep2
+static:65536,3,ok,4900,True,2471.0,0.995,,264.49,355.97,370.35,370.35,264.08,377.76,148262,runs/latency/static_65536/rep3
+static:8192,1,ok,4900,True,2465.5,0.994,,45.39,63.56,71.58,75.96,44.97,83.87,147932,runs/latency/static_8192/rep1
+static:8192,2,ok,4900,True,2464.6,0.9939,,45.39,64.83,73.01,75.96,45.32,85.55,147877,runs/latency/static_8192/rep2
+static:8192,3,ok,4900,True,2466.0,0.9941,,45.39,63.56,71.58,75.96,44.8,82.22,147960,runs/latency/static_8192/rep3

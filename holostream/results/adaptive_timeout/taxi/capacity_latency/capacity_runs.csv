@@ -1,0 +1,7 @@
+policy,rep,status,capacity_rps,lower_bound,run_dir
+static,1,ok,151650.0,False,runs/capacity-fine/static/rep1
+static,2,ok,137870.0,False,runs/capacity-fine/static/rep2
+static,3,ok,137870.0,False,runs/capacity-fine/static/rep3
+timeout,1,ok,137870.0,False,runs/capacity-fine/timeout/rep1
+timeout,2,ok,137870.0,False,runs/capacity-fine/timeout/rep2
+timeout,3,ok,151650.0,False,runs/capacity-fine/timeout/rep3

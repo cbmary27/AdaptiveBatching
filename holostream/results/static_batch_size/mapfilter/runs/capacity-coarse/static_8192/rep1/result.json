@@ -1,0 +1,92 @@
+{
+ "stage": "capacity-coarse",
+ "policy": "static:8192",
+ "rep": 1,
+ "phases": "1000:15s,1000:20s,1500:20s,2200:20s,3400:20s,5100:20s,7600:20s,11400:20s,17100:20s,25600:20s,38400:20s",
+ "status": "ok",
+ "run_dir": "runs/capacity-coarse/static_8192/rep1",
+ "selectivity": 0.5,
+ "settle_secs": 5,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "steps": [
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 500.6,
+   "expected_rate": 500.0,
+   "keep_up_ratio": 1.0013,
+   "p50_median_ms": 173.2,
+   "p50_growth_ms": 5.9,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 1000.0,
+   "achieved": 1000.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 758.1,
+   "expected_rate": 750.0,
+   "keep_up_ratio": 1.0108,
+   "p50_median_ms": 99.38,
+   "p50_growth_ms": 5.7,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 1500.0,
+   "achieved": 1500.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 1103.9,
+   "expected_rate": 1100.0,
+   "keep_up_ratio": 1.0035,
+   "p50_median_ms": 70.66,
+   "p50_growth_ms": 3.6,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 2200.0,
+   "achieved": 2200.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 15,
+   "out_rate": 1706.8,
+   "expected_rate": 1700.0,
+   "keep_up_ratio": 1.004,
+   "p50_median_ms": 56.99,
+   "p50_growth_ms": 0.2,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 3400.0,
+   "achieved": 3400.0
+  },
+  {
+   "window_s": 15.0,
+   "seconds_with_data": 14,
+   "out_rate": 2383.7,
+   "expected_rate": 2550.0,
+   "keep_up_ratio": 0.9348,
+   "p50_median_ms": 40.09,
+   "p50_growth_ms": -4.0,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "fail",
+   "reason": "sink rate 2384 < 95% of expected 2550",
+   "rate": 5100.0,
+   "achieved": 5100.0
+  }
+ ],
+ "capacity": 3400.0,
+ "capacity_lower_bound": false,
+ "first_bad": 5100.0
+}

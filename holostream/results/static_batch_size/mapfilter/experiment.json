@@ -1,0 +1,96 @@
+{
+ "name": "mapfilter",
+ "kind": "run",
+ "created": "2026-12-06T18:29:26",
+ "pipeline": "mapfilter",
+ "pipeline_description": "Stateless map (100 us) -> filter keeping 50% (20 us). Synthetic CPU work, ~113 B records.",
+ "parallelism": {
+  "kafkaSource": 1,
+  "mapper": 1,
+  "filter": 1,
+  "sink": 1
+ },
+ "par_overrides": {},
+ "baseline": "static:32768",
+ "policies": [
+  "static:32768",
+  "static:8192",
+  "static:16384",
+  "static:65536"
+ ],
+ "config_overrides": {
+  "EnablePendingBatchTimeout": "true",
+  "PendingBatchTimeoutInterval": "200ms"
+ },
+ "extra_env": {},
+ "nodes": [
+  "node1",
+  "node2",
+  "node3",
+  "node4"
+ ],
+ "reps": 3,
+ "capacity_start": 1000.0,
+ "capacity_max": 40000.0,
+ "coarse_growth": 1.5,
+ "fine_steps": 5,
+ "step_secs": 20,
+ "fine_warmup_secs": 15,
+ "settle_secs": 5,
+ "healthy_fraction": 0.7,
+ "warmup_secs": 20,
+ "measure_secs": 60,
+ "latency_rate_given": null,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "command": "/users/Nanda003/Fall26-Team-8/holostream/scripts/experiments/bench.py run --pipeline mapfilter --baseline static:32768 --policy static:8192,static:16384,static:65536 --nodes 'node1 node2 node3 node4' --results /users/Nanda003/Fall26-Team-8/holostream/results/experiments/batch-size-final --name mapfilter --reps 3 --healthy 0.7 --growth 1.5 --fine-steps 5 --step-secs 20 --settle-secs 5 --fine-warmup-secs 15 --warmup-secs 20 --measure-secs 60 --set EnablePendingBatchTimeout=true --set PendingBatchTimeoutInterval=200ms",
+ "coord_ip": "10.10.1.1",
+ "node_ips": {
+  "node1": "10.10.1.2",
+  "node2": "10.10.1.3",
+  "node3": "10.10.1.4",
+  "node4": "10.10.1.5"
+ },
+ "hardware": {
+  "hosts": {
+   "local": {
+    "hostname": "node0.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node1": {
+    "hostname": "node1.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node2": {
+    "hostname": "node2.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node3": {
+    "hostname": "node3.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   },
+   "node4": {
+    "hostname": "node4.nanda003-328875.bu-cs551.emulab.net",
+    "cores": 8,
+    "cpu": "Intel(R) Xeon(R) CPU E5530 @ 2.40GHz",
+    "mem_gb": 12
+   }
+  },
+  "git": "cde2b1d on batch-size-test"
+ },
+ "retry_failed": false,
+ "latency_rate": 4900
+}

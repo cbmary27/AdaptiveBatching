@@ -1,0 +1,91 @@
+{
+ "stage": "capacity-fine",
+ "policy": "static:16384",
+ "rep": 3,
+ "phases": "3800:15s,6080:60s,7140:60s,8210:60s,9270:60s,10340:60s,11400:60s",
+ "status": "ok",
+ "run_dir": "runs/capacity-fine/static_16384/rep3",
+ "selectivity": 0.5,
+ "settle_secs": 15,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "steps": [
+  {
+   "window_s": 45.0,
+   "seconds_with_data": 45,
+   "out_rate": 3060.5,
+   "expected_rate": 3040.0,
+   "keep_up_ratio": 1.0067,
+   "p50_median_ms": 67.63,
+   "p50_growth_ms": -3.5,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 6080.0,
+   "achieved": 6080.0
+  },
+  {
+   "window_s": 45.0,
+   "seconds_with_data": 44,
+   "out_rate": 3515.7,
+   "expected_rate": 3570.0,
+   "keep_up_ratio": 0.9848,
+   "p50_median_ms": 65.28,
+   "p50_growth_ms": -0.2,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 7140.0,
+   "achieved": 7140.0
+  },
+  {
+   "window_s": 45.0,
+   "seconds_with_data": 45,
+   "out_rate": 4132.0,
+   "expected_rate": 4105.0,
+   "keep_up_ratio": 1.0066,
+   "p50_median_ms": 55.37,
+   "p50_growth_ms": 0.0,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 8210.0,
+   "achieved": 8210.0
+  },
+  {
+   "window_s": 45.0,
+   "seconds_with_data": 45,
+   "out_rate": 4646.2,
+   "expected_rate": 4635.0,
+   "keep_up_ratio": 1.0024,
+   "p50_median_ms": 52.94,
+   "p50_growth_ms": 0.3,
+   "p50_growth_allowed_ms": 200.0,
+   "verdict": "pass",
+   "reason": "",
+   "rate": 9270.0,
+   "achieved": 9270.0
+  },
+  {
+   "window_s": 45.0,
+   "seconds_with_data": 45,
+   "out_rate": 4986.8,
+   "expected_rate": 5170.0,
+   "keep_up_ratio": 0.9646,
+   "p50_median_ms": 1678.72,
+   "p50_growth_ms": 1895.7,
+   "p50_growth_allowed_ms": 839.4,
+   "verdict": "fail",
+   "reason": "p50 grew 1896 ms (allowed 839)",
+   "rate": 10340.0,
+   "achieved": 10340.0
+  }
+ ],
+ "capacity": 9270.0,
+ "capacity_lower_bound": false
+}

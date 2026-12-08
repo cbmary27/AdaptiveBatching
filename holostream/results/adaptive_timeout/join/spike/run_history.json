@@ -1,0 +1,40 @@
+[
+  {
+    "source": "timeout-queue-20261207-160548/join-spike/runs/static-rep1",
+    "status": "failed: coordinator died;local workers running at end: 0/3;node1 workers running at end: 0/2;node2 workers running at end: 0/2;node3 workers running at end: 0/2;node4 workers running at end: 0/1;"
+  },
+  {
+    "source": "timeout-queue-20261207-160548/join-spike/runs/static-rep2",
+    "status": "ok",
+    "combined_run": "static-rep1"
+  },
+  {
+    "source": "timeout-queue-20261207-160548/join-spike/runs/static-rep3",
+    "status": "failed: coordinator died;local workers running at end: 0/3;node1 workers running at end: 0/2;node2 workers running at end: 0/2;node3 workers running at end: 0/2;node4 workers running at end: 0/1;panic/fatal in: ./worker_local_0.log ;"
+  },
+  {
+    "source": "timeout-queue-20261207-160548/join-spike/runs/timeout-rep1",
+    "status": "ok",
+    "combined_run": "timeout-rep1"
+  },
+  {
+    "source": "timeout-queue-20261207-160548/join-spike/runs/timeout-rep2",
+    "status": "ok",
+    "combined_run": "timeout-rep2"
+  },
+  {
+    "source": "timeout-queue-20261207-160548/join-spike/runs/timeout-rep3",
+    "status": "ok",
+    "combined_run": "timeout-rep3"
+  },
+  {
+    "source": "join-retests-20261208-001134/join-static-retry/runs/static-rep1",
+    "status": "ok",
+    "combined_run": "static-rep2"
+  },
+  {
+    "source": "join-retests-20261208-001134/join-static-retry/runs/static-rep2",
+    "status": "ok",
+    "combined_run": "static-rep3"
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "name": "join-spike",
+  "pipeline": "join",
+  "policies": [
+    "static",
+    "timeout"
+  ],
+  "reps": 3,
+  "rate": 9900,
+  "peak": 23800,
+  "before": 60,
+  "spike": 15,
+  "after": 90,
+  "phases": "9900:60s,23800:15s,9900:90s",
+  "nodes": "node1 node2 node3 node4",
+  "set": [
+    "BatchSize=32768",
+    "MaxBatchSize=32768",
+    "EnablePendingBatchTimeout=true",
+    "PendingBatchTimeoutInterval=200ms",
+    "MinPendingBatchTimeout=10ms",
+    "MaxPendingBatchTimeout=200ms",
+    "EnableAdaptiveTimeoutController=false"
+  ],
+  "env": [],
+  "par": []
+}

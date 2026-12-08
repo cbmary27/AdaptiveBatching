@@ -1,0 +1,29 @@
+{
+  "name": "skew-spike",
+  "pipeline": "skew",
+  "policies": [
+    "static",
+    "timeout"
+  ],
+  "reps": 3,
+  "rate": 75800,
+  "peak": 182000,
+  "before": 60,
+  "spike": 15,
+  "after": 90,
+  "phases": "75800:60s,182000:15s,75800:90s",
+  "nodes": "node1 node2 node3 node4",
+  "set": [
+    "BatchSize=32768",
+    "MaxBatchSize=32768",
+    "EnablePendingBatchTimeout=true",
+    "PendingBatchTimeoutInterval=200ms",
+    "MinPendingBatchTimeout=10ms",
+    "MaxPendingBatchTimeout=200ms",
+    "EnableAdaptiveTimeoutController=false"
+  ],
+  "env": [
+    "HOLO_AGG_WORK=300"
+  ],
+  "par": []
+}

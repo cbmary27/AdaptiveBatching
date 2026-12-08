@@ -1,0 +1,13 @@
+policy,rep,status,capacity_rps,lower_bound,run_dir
+static:16384,1,ok,131010.0,False,runs/capacity-fine/static_16384/rep1
+static:16384,2,ok,131010.0,False,runs/capacity-fine/static_16384/rep2
+static:16384,3,ok,131010.0,False,runs/capacity-fine/static_16384/rep3
+static:32768,1,ok,131010.0,False,runs/capacity-fine/static_32768/rep1
+static:32768,2,ok,131010.0,False,runs/capacity-fine/static_32768/rep2
+static:32768,3,ok,131010.0,False,runs/capacity-fine/static_32768/rep3
+static:65536,1,ok,131010.0,False,runs/capacity-fine/static_65536/rep1
+static:65536,2,ok,131010.0,False,runs/capacity-fine/static_65536/rep2
+static:65536,3,ok,131010.0,False,runs/capacity-fine/static_65536/rep3
+static:8192,1,ok,131010.0,False,runs/capacity-fine/static_8192/rep1
+static:8192,2,ok,131010.0,False,runs/capacity-fine/static_8192/rep2
+static:8192,3,ok,131010.0,False,runs/capacity-fine/static_8192/rep3
