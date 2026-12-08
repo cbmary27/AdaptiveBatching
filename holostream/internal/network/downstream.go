@@ -330,6 +330,10 @@ func (downstream *Downstream[T]) readLoadReports(conn net.Conn) {
 	first := true
 	for {
 		if err := ReadAll(conn, buf, loadReportMsgSize); err != nil {
+			// Team 8: say why, so a closed connection can be traced (EOF =
+			// the receiver closed its side, normal at the end of a job)
+			log.Printf("[LOAD] %s -> %s: load report read ended (%v), closing the connection",
+				downstream.OperatorName, downstream.DownstreamAddr, err)
 			conn.Close()
 			return
 		}
