@@ -1,13 +1,17 @@
+# HoloStream (Team 8 fork)
+
+Start with the [top-level README](../README.md): it has our results, the code map, how to run the tests, a CloudLab quick start and how to reproduce every result and figure. This page keeps the older notes: running a single pipeline on CloudLab by hand.
+
 * For artificial delay experiments, refer to [`chris-work`](https://github.com/CS-551/Fall26-Team-8/tree/chris-work) branch
 
 ## Running experiments (static baseline vs a batch size policy)
 
 One command runs a full, repeatable comparison on any of our benchmark
-pipelines (`keyby`, `mapfilter`, `taxi`), on one machine or on CloudLab:
+pipelines (`taxi`, `skew`, `join`, `keyby`, `mapfilter`), on one machine or on CloudLab:
 
 ```bash
-scripts/experiments/bench.py list
-scripts/experiments/bench.py run --pipeline taxi --policy batchtarget --nodes "node1 node2 node3"
+python3 scripts/experiments/bench.py list
+python3 scripts/experiments/bench.py run --pipeline taxi --policy batchadapt,busy,timeout --nodes "node1 node2 node3"
 ```
 
 It finds each policy's maximum sustainable input rate (always next to static

@@ -1,3 +1,5 @@
+> **Note (Team 8):** this page documents the scripts that came with the original HoloStream code (`runExperiment.py`, Kafka cluster and producer helpers). Our experiments do not use them; see `scripts/experiments/`, `scripts/low_rate_experiments/`, `scripts/spike/` and the top-level README.
+
 
 # Summary
 

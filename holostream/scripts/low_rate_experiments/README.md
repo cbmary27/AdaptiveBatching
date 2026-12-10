@@ -4,14 +4,14 @@ How do the batch size policies behave when the load goes **down**? One run
 per policy starts at the healthy rate and steps the rate down to a low rate,
 without restarting the job, so each controller has to adapt as the load falls.
 Every policy runs next to static batching, on the same machines, with the same
-code and config, as in Oz's harness.
+code and config, as in the experiment harness.
 
 ```bash
 python3 scripts/low_rate_experiments/rampdown.py run --pipeline taxi --policy busy \
     --nodes "node1 node2 node3 node4" --name taxi-rampdown --capacity-max 180000
 ```
 
-`rampdown.py` imports Oz's harness (`scripts/experiments/bench.py` and
+`rampdown.py` imports the experiment harness (`scripts/experiments/bench.py` and
 `analyze.py`) and uses it unchanged: experiment folder, build, runs
 (`run_once.sh`), pipelines, policies, the capacity stage, judging and
 percentiles. Read `scripts/experiments/README.md` for the setup (Kafka,
@@ -19,10 +19,10 @@ CloudLab nodes, ssh) and for how policies and pipelines are defined.
 
 ## What it measures
 
-1. **Capacity:** Oz's capacity stage, unchanged: a coarse ramp, then a fine
+1. **Capacity:** the harness's capacity stage, unchanged: a coarse ramp, then a fine
    ramp `--reps` times per policy, policies interleaved.
 2. **Ramp-down:** start rate = `--healthy` (0.7) x static's mean capacity, the
-   same rule as Oz's latency stage. Then, `--reps` times per policy
+   same rule as the harness's latency stage. Then, `--reps` times per policy
    (interleaved: static, then the listed policies), **one run**:
 
    ```
@@ -37,7 +37,7 @@ CloudLab nodes, ssh) and for how policies and pipelines are defined.
      (2% histogram buckets),
    - **throughput:** sink rate vs expected (rate x the pipeline's selectivity),
      and whether the step kept up (sink ≥ 95% of expected, p50 not growing,
-     median p50 ≤ 2000 ms, the same rules as Oz's harness).
+     median p50 ≤ 2000 ms, the same rules as the harness).
 
 ## Options
 
@@ -61,10 +61,10 @@ report with `rampdown.py report results/low_rate_experiments/<name>`.
 
 ## Output
 
-Everything goes to `results/low_rate_experiments/<name>/` (Oz's experiments stay
+Everything goes to `results/low_rate_experiments/<name>/` (the harness's experiments stay
 in `results/experiments/`):
 
-- `summary.md`: Oz's header and capacity table, then the ramp-down tables:
+- `summary.md`: the harness's header and capacity table, then the ramp-down tables:
   p50, p99 and mean latency per step (rows) and policy (columns), mean ± std
   over the reps, % vs static; and throughput per step (sink rate, kept up x/reps)
 - `rampdown_steps.csv`: one row per run and step (all numbers)

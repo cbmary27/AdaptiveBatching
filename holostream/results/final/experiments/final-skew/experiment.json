@@ -1,0 +1,87 @@
+{
+ "name": "final-skew",
+ "kind": "capacity",
+ "created": "2026-12-08T23:30:06",
+ "pipeline": "skew",
+ "pipeline_description": "Sensor readings, 80% from one hot device: parse x2, keyBy device, aggregate x3 (running stats, anomalies)",
+ "parallelism": {
+  "kafkaSource": 1,
+  "parse": 2,
+  "aggregate": 3,
+  "sink": 1
+ },
+ "par_overrides": {},
+ "baseline": "static",
+ "policies": [
+  "static",
+  "batchadapt",
+  "busy",
+  "timeout"
+ ],
+ "config_overrides": {
+  "MaxBatchSize": "131072"
+ },
+ "extra_env": {},
+ "nodes": [
+  "node2",
+  "node3",
+  "node4"
+ ],
+ "reps": 3,
+ "capacity_start": 10000.0,
+ "capacity_max": 400000.0,
+ "coarse_growth": 1.3,
+ "fine_steps": 6,
+ "step_secs": 30,
+ "fine_warmup_secs": 20,
+ "settle_secs": 10,
+ "healthy_fraction": 0.7,
+ "warmup_secs": 60,
+ "measure_secs": 120,
+ "latency_rate_given": null,
+ "judge": {
+  "tolerance": 0.05,
+  "growth_abs_ms": 200.0,
+  "growth_rel": 0.5,
+  "latency_cap_ms": 2000,
+  "producer_min": 0.97
+ },
+ "command": "scripts/experiments/bench.py capacity --pipeline skew --policy batchadapt,busy,timeout --nodes 'node2 node3 node4' --set MaxBatchSize=131072 --warmup-secs 60 --reps 2 --name final-skew",
+ "coord_ip": "10.10.1.1",
+ "node_ips": {
+  "node2": "10.10.1.3",
+  "node3": "10.10.1.4",
+  "node4": "10.10.1.5"
+ },
+ "hardware": {
+  "hosts": {
+   "local": {
+    "hostname": "node0.team8-capacity.bu-cs551-pg0.apt.emulab.net",
+    "cores": 16,
+    "cpu": "Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz",
+    "mem_gb": 16
+   },
+   "node2": {
+    "hostname": "node2.team8-capacity.bu-cs551-pg0.apt.emulab.net",
+    "cores": 16,
+    "cpu": "Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz",
+    "mem_gb": 16
+   },
+   "node3": {
+    "hostname": "node3.team8-capacity.bu-cs551-pg0.apt.emulab.net",
+    "cores": 16,
+    "cpu": "Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz",
+    "mem_gb": 16
+   },
+   "node4": {
+    "hostname": "node4.team8-capacity.bu-cs551-pg0.apt.emulab.net",
+    "cores": 16,
+    "cpu": "Intel(R) Xeon(R) CPU E5-2450 0 @ 2.10GHz",
+    "mem_gb": 16
+   }
+  },
+  "git": "2e3ad1c on experiment-harness (+1 uncommitted changes)"
+ },
+ "retry_failed": true,
+ "latency_rate": 96500
+}

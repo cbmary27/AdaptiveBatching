@@ -5,7 +5,7 @@ of our benchmark pipelines, on your laptop or on CloudLab, and writes a
 summary table and figures:
 
 ```bash
-scripts/experiments/bench.py run --pipeline taxi --policy batchtarget
+python3 scripts/experiments/bench.py run --pipeline taxi --policy batchadapt
 ```
 
 Everything an experiment needs (code version, config, hardware, every run's
@@ -71,32 +71,32 @@ The harness finds `kafka-topics.sh` on the `PATH` or in `~/kafka_2.13-3.9.0/bin/
 (else set `KAFKA_TOPICS=/path/to/kafka-topics.sh`). Every run uses a fresh
 topic and deletes it at the end.
 
-**Policies live on branches.** `static` works everywhere. A controller policy
-(`threshold`, `batchtarget`) needs a branch that has that controller; check
-out that branch, then run the harness from it.
+**Policies.** `bench.py list` shows every policy. The four we present are
+`static` (baseline), `batchadapt`, `busy` and `timeout`; `batchrate*`,
+`batchtarget` and `threshold` are earlier controllers kept for comparison.
 
 ## Quick start
 
 From the repo root:
 
 ```bash
-scripts/experiments/bench.py list          # pipelines and policies
+python3 scripts/experiments/bench.py list          # pipelines and policies
 
 # One exploratory run with your own load phases (not a result, just a look)
-scripts/experiments/bench.py once --pipeline keyby --policy static --phases "2000:30s,6000:30s"
+python3 scripts/experiments/bench.py once --pipeline keyby --policy static --phases "2000:30s,6000:30s"
 
 # A full experiment: static (config BatchSize) vs static 8 KB on the keyby pipeline
-scripts/experiments/bench.py run --pipeline keyby --policy static:8192
+python3 scripts/experiments/bench.py run --pipeline keyby --policy static:8192
 
 # A controller against the baseline (on a branch that has it)
-scripts/experiments/bench.py run --pipeline taxi --policy batchtarget --set MaxBatchSize=131072
+python3 scripts/experiments/bench.py run --pipeline taxi --policy batchadapt,busy,timeout
 ```
 
 A full experiment with the default (CloudLab) settings takes about 45-60
 minutes. For a quick local check that everything works, shrink the method:
 
 ```bash
-scripts/experiments/bench.py run --pipeline keyby --policy static:8192 --name smoke \
+python3 scripts/experiments/bench.py run --pipeline keyby --policy static:8192 --name smoke \
     --step-secs 12 --settle-secs 4 --fine-warmup-secs 8 --fine-steps 4 --growth 1.5 \
     --warmup-secs 10 --measure-secs 30
 ```
@@ -105,8 +105,8 @@ An experiment stopped half way (Ctrl+C, ssh dropped, CloudLab ended) can be
 resumed; finished runs are kept:
 
 ```bash
-scripts/experiments/bench.py run --exp results/experiments/<name>
-scripts/experiments/bench.py run --exp results/experiments/<name> --retry-failed   # also redo failed runs
+python3 scripts/experiments/bench.py run --exp results/experiments/<name>
+python3 scripts/experiments/bench.py run --exp results/experiments/<name> --retry-failed   # also redo failed runs
 ```
 
 Run long experiments inside `tmux` (or with `nohup ... &`) so a dropped ssh
@@ -123,7 +123,7 @@ node0 as usual (Go, Kafka, the repo; see the main README), then from node0:
 for n in node1 node2 node3; do ssh -o StrictHostKeyChecking=accept-new $n hostname; done
 
 tmux new -s bench
-scripts/experiments/bench.py run --pipeline taxi --policy batchtarget \
+python3 scripts/experiments/bench.py run --pipeline taxi --policy batchadapt \
     --nodes "node1 node2 node3" --set MaxBatchSize=131072
 ```
 
@@ -165,7 +165,7 @@ results/experiments/<name>/
 | policy | capacity (rec/s) | vs baseline | reps | values |
 |---|---|---|---|---|
 | `static` | 9100 ± 300 | | 3 | 8800, 9100, 9400 |
-| `batchtarget` | 11200 ± 250 | +23.1% | 3 | 11000, 11200, 11500 |
+| `batchadapt` | 11200 ± 250 | +23.1% | 3 | 11000, 11200, 11500 |
 
 Under each table it says whether the ranges of the reps overlap. If they do,
 treat the difference as noise, or run more reps (`--reps 5`).
@@ -176,13 +176,13 @@ Commit `summary.md`, the CSVs and the figures of the experiments you present.
 To redo the tables and figures (e.g. after changing the analysis):
 
 ```bash
-scripts/experiments/bench.py report results/experiments/<name>
+python3 scripts/experiments/bench.py report results/experiments/<name>
 python3 scripts/experiments/analyze.py run results/experiments/<name>/runs/latency/static/rep1   # one run, phase by phase
 ```
 
 ## Options
 
-Run `scripts/experiments/bench.py run -h` for all of them.
+Run `python3 scripts/experiments/bench.py run -h` for all of them.
 
 | Option | Default | Meaning |
 |---|---|---|

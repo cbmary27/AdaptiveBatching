@@ -1,0 +1,25 @@
+{
+ "name": "final-spike3",
+ "pipeline": "taxi",
+ "policies": [
+  "static",
+  "batchadapt",
+  "busy",
+  "timeout"
+ ],
+ "reps": 3,
+ "rate": 10000,
+ "peak": 130000,
+ "before": 60,
+ "spike": 15,
+ "after": 90,
+ "phases": "10000:60s,130000:15s,10000:90s",
+ "nodes": "node2 node3 node4",
+ "set": [
+  "MaxBatchSize=131072"
+ ],
+ "env": [],
+ "par": [
+  "routeStats=1"
+ ]
+}

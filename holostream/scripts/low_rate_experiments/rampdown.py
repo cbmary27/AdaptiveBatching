@@ -2,10 +2,10 @@
 """Team 8: ramp-down experiment. How do the batch size policies behave when
 the load goes DOWN from the healthy rate, step by step, in one run?
 
-  Step 1 (capacity): Oz's capacity stage, unchanged (scripts/experiments/
+  Step 1 (capacity): the harness's capacity stage, unchanged (scripts/experiments/
       bench.py): coarse ramp + fine ramp, --reps times per policy.
   Step 2 (ramp-down): healthy rate = --healthy x the baseline's mean capacity
-      (as in Oz's latency stage). Then, --reps times per policy (interleaved,
+      (as in the harness's latency stage). Then, --reps times per policy (interleaved,
       static first), ONE run whose rate starts at the healthy rate and steps
       down to --to-rate (warm-up phase first, then --steps steps of
       --rd-step-secs each, no restart in between). Each step is measured on
@@ -33,7 +33,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXPERIMENTS = os.path.join(os.path.dirname(HERE), "experiments")  # scripts/experiments (Oz's harness)
+EXPERIMENTS = os.path.join(os.path.dirname(HERE), "experiments")  # scripts/experiments (the experiment harness)
 sys.path.insert(0, EXPERIMENTS)
 import analyze  # noqa: E402
 import bench  # noqa: E402
@@ -46,7 +46,7 @@ STAGE = "rampdown"
 # --------------------------------------------------------------------------
 
 def healthy_rate(exp):
-    """Same rule as Oz's latency stage: --rate if given, else --healthy x the
+    """Same rule as the harness's latency stage: --rate if given, else --healthy x the
     baseline's mean fine capacity."""
     if exp.get("latency_rate_given"):
         rate = exp["latency_rate_given"]
@@ -141,7 +141,7 @@ def _cell(vals, base_m=None, digits=1):
 
 
 def report(exp_dir):
-    """summary.md = Oz's report up to his latency step (header + capacity),
+    """summary.md = the harness's report up to its latency step (header + capacity),
     then the ramp-down tables. Also rampdown_steps.csv and plots."""
     exp = json.load(open(os.path.join(exp_dir, "experiment.json")))
     text = analyze.report(exp_dir)  # header + capacity (+ capacity.png, capacity_runs.csv)
@@ -333,7 +333,7 @@ def cmd_run(args):
     pipe = bench.load_pipeline(exp["pipeline"], {k: int(v) for k, v in exp["par_overrides"].items()})
     policies = [bench.load_policy(p) for p in exp["policies"]]
     if not exp.get("latency_rate_given"):
-        bench.stage_capacity(exp, pipe, policies)  # Oz's capacity stage, unchanged
+        bench.stage_capacity(exp, pipe, policies)  # the harness's capacity stage, unchanged
     stage_rampdown(exp, pipe, policies)
     print(report(exp["dir"]))
     bench.log("summary: %s" % os.path.join(exp["dir"], "summary.md"))
@@ -343,7 +343,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("run", help="capacity (Oz's) + ramp-down + report")
+    p = sub.add_parser("run", help="capacity (harness) + ramp-down + report")
     g = p.add_argument_group("what to test (same meaning as in scripts/experiments/bench.py)")
     g.add_argument("--pipeline", help="pipeline name (scripts/experiments/pipelines/)")
     g.add_argument("--policy", help="policy to compare with the baseline; several: a,b")
@@ -356,7 +356,7 @@ def main():
     g.add_argument("--set", action="append", metavar="KEY=VALUE", help="config.yaml override for every policy")
     g.add_argument("--env", action="append", metavar="HOLO_X=V", help="extra HOLO_* variable for every policy")
     g.add_argument("--par", action="append", metavar="OP=N", help="operator parallelism, e.g. --par routeStats=1")
-    g = p.add_argument_group("capacity stage (Oz's, same defaults)")
+    g = p.add_argument_group("capacity stage (harness, same defaults)")
     g.add_argument("--reps", type=int, default=3, help="repetitions per policy, capacity and ramp-down (default 3)")
     g.add_argument("--capacity-start", type=float, help="first rate of the coarse ramp (default: pipeline file)")
     g.add_argument("--capacity-max", type=float, help="last rate of the coarse ramp (default: pipeline file)")
