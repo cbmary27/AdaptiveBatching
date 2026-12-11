@@ -1,4 +1,4 @@
-# Ramp-down experiment (Team 8)
+# Ramp down experiment
 
 How do the batch size policies behave when the load goes **down**? One run
 per policy starts at the healthy rate and steps the rate down to a low rate,
@@ -10,6 +10,14 @@ code and config, as in the experiment harness.
 python3 scripts/low_rate_experiments/rampdown.py run --pipeline taxi --policy busy \
     --nodes "node1 node2 node3 node4" --name taxi-rampdown --capacity-max 180000
 ```
+If the capacity is already known for the pipeline, the following command can be used instead specifying the capacity:
+
+```bash
+python3 scripts/low_rate_experiments/rampdown.py run --pipeline taxi --policy busy \
+    --nodes "node1 node2 node3 node4" --name taxi-rampdown --rate 86600
+```
+
+*Replace 86600 with achieved capacity.
 
 `rampdown.py` imports the experiment harness (`scripts/experiments/bench.py` and
 `analyze.py`) and uses it unchanged: experiment folder, build, runs
