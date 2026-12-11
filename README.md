@@ -210,4 +210,4 @@ One run per policy is noisier than our 3-run means.
   capacity and latency method works, all options, adding a pipeline or policy.
 - [Low-load experiment](holostream/scripts/low_rate_experiments/README.md) and
   [spike experiment](holostream/scripts/spike/README.md).
-- [HoloStream and running a pipeline by hand](holostream/README.md).
+- Midterm - [HoloStream and running a pipeline by hand](holostream/README.md).
