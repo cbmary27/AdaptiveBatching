@@ -1,4 +1,4 @@
-# Adaptive batching in HoloStream (CS551 Fall 2026, Team 8)
+# Adaptive batching in HoloStream
 
 HoloStream sends records between workers in batches. Out of the box a batch
 is sent when it reaches a fixed size (32 KB) or when a fixed 200 ms timer
